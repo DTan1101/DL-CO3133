@@ -357,22 +357,29 @@ class VCCTrainer:
         return score < self.best_score
 
     def _save(self, epoch: int, tag: str) -> None:
-        save_checkpoint(
-            {
-                "model": self.model.state_dict(),
-                "optimizer": self.optimizer.state_dict(),
-                "scheduler": self.scheduler.state_dict() if self.scheduler else None,
-                "scaler": self.scaler.state_dict() if self.amp else None,
-                "epoch": epoch,
-                "seed": self.seed,
-                "best_score": self.best_score,
-                "best_epoch": self.best_epoch,
-                "monitor": self.monitor,
-                "history": self.history,
-                "config": self.cfg.to_dict(),
-            },
-            self.out_dir / f"{tag}.pth",
-        )
+        """Lưu checkpoint.
+
+        Chỉ ``last.pth`` mang trạng thái bộ tối ưu (cần cho ``--resume``); với AdamW
+        phần này chiếm 85 MB trong 129 MB của một checkpoint ResNet-18, nên ``best.pth``
+        chỉ giữ trọng số mô hình -- vừa đủ để đánh giá và để dùng lại sau này.
+        """
+        state = {
+            "model": self.model.state_dict(),
+            "epoch": epoch,
+            "seed": self.seed,
+            "best_score": self.best_score,
+            "best_epoch": self.best_epoch,
+            "monitor": self.monitor,
+            "history": self.history,
+            "config": self.cfg.to_dict(),
+        }
+        if tag == "last":
+            state.update(
+                optimizer=self.optimizer.state_dict(),
+                scheduler=self.scheduler.state_dict() if self.scheduler else None,
+                scaler=self.scaler.state_dict() if self.amp else None,
+            )
+        save_checkpoint(state, self.out_dir / f"{tag}.pth")
 
     def fit(self) -> Dict[str, object]:
         if self.device.type == "cuda":
@@ -443,7 +450,27 @@ class VCCTrainer:
                 "\n" + sweep_markdown_table({str(self.cfg.name): sweep})
             )
         save_json(result, self.out_dir / "result.json")
+        self._cleanup_checkpoints(evaluated="sweep" in result)
         return result
+
+    def _cleanup_checkpoints(self, evaluated: bool) -> None:
+        """Xoá checkpoint theo yêu cầu để tiết kiệm ổ đĩa.
+
+        ``output.keep_last=false`` xoá ``last.pth`` (chỉ dùng để tiếp tục huấn luyện, vô
+        nghĩa khi đã chạy xong). ``output.keep_best=false`` xoá luôn trọng số sau khi đã
+        quét ρ -- phù hợp cho các thí nghiệm loại trừ, nơi ta chỉ cần ``sweep_test.json``.
+        """
+        removed = []
+        if not bool(self.cfg.output.get("keep_last", True)):
+            path = self.out_dir / "last.pth"
+            if path.exists():
+                path.unlink(); removed.append(path.name)
+        if not bool(self.cfg.output.get("keep_best", True)) and evaluated:
+            path = self.out_dir / "best.pth"
+            if path.exists():
+                path.unlink(); removed.append(path.name)
+        if removed:
+            self.logger.info(f"đã xoá {', '.join(removed)} để tiết kiệm ổ đĩa")
 
     def _load_best(self) -> None:
         best_path = self.out_dir / "best.pth"
@@ -472,7 +499,7 @@ def run_experiment(cfg) -> Dict[str, object]:
     if not output_root.is_absolute():
         output_root = REPO_ROOT / output_root
     exp_dir = output_root / str(cfg.name)
-    summary = aggregate_experiment(results)
+    summary = aggregate_experiment(_collect_runs(exp_dir, results))
     if summary:
         save_json(summary, exp_dir / "summary.json")
         table = sweep_markdown_table({str(cfg.name): summary})
@@ -484,6 +511,28 @@ def run_experiment(cfg) -> Dict[str, object]:
         logger.info(f"tổng hợp {len(results)} hạt giống -> {exp_dir / 'summary.json'}")
         logger.info("\n" + table)
     return {"name": str(cfg.name), "runs": results, "summary": summary}
+
+
+def _collect_runs(exp_dir: Path, results: Sequence[Dict[str, object]]) -> List[Dict[str, object]]:
+    """Gom mọi hạt giống đã có trên đĩa của một thí nghiệm.
+
+    Nhờ vậy, khi phải chạy lại riêng một hạt giống bị lỗi, ``summary.json`` vẫn tổng hợp
+    đủ cả ba hạt giống thay vì chỉ hạt giống vừa chạy.
+    """
+    collected: Dict[int, Dict[str, object]] = {}
+    for sweep_path in sorted(exp_dir.glob("seed*/sweep_*.json")):
+        try:
+            sweep = load_sweep(sweep_path)
+        except (OSError, ValueError, KeyError):
+            continue
+        cost_path = sweep_path.parent / "cost.json"
+        cost = load_json(cost_path) if cost_path.exists() else {}
+        collected[int(sweep.get("seed", -1))] = {"sweep": sweep, "cost": cost}
+    # Kết quả vừa chạy trong phiên này thắng nếu trùng hạt giống.
+    for result in results:
+        if "sweep" in result:
+            collected[int(result["seed"])] = result
+    return [collected[k] for k in sorted(collected)]
 
 
 def aggregate_experiment(results: Sequence[Dict[str, object]]) -> Dict[str, object]:

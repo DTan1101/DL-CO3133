@@ -5,3 +5,8 @@ __pycache__/
 *.py[cod]
 *.pth
 *.log
+*.aux
+*.bbl
+*.blg
+*.out
+*.synctex.gz

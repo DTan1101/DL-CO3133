@@ -47,19 +47,29 @@ def build_dataset(
         train=train,
         rho=rho,
         eval_seed=int(cfg.data.get("eval_seed", 12345)),
+        return_clean=is_train,
     )
 
 
 def _loader_kwargs(cfg, train: bool) -> Dict:
+    """Tham số DataLoader.
+
+    Loader đánh giá KHÔNG dùng worker thường trú: mỗi mức ρ là một loader riêng, nếu
+    giữ worker sống suốt quá trình huấn luyện thì các batch prefetch (ảnh 224×224 float32)
+    chiếm hàng GB shared memory và dễ khiến hệ thống hết RAM, nhất là khi chạy song song
+    nhiều thí nghiệm.
+    """
     loader_cfg = cfg.data.get("loader", {})
     num_workers = int(loader_cfg.get("num_workers", 4))
+    if not train:
+        num_workers = int(loader_cfg.get("eval_num_workers", min(num_workers, 4)))
     kwargs = dict(
         num_workers=num_workers,
         pin_memory=bool(loader_cfg.get("pin_memory", True)),
         drop_last=bool(loader_cfg.get("drop_last", True)) and train,
     )
     if num_workers > 0:
-        kwargs["persistent_workers"] = bool(loader_cfg.get("persistent_workers", True))
+        kwargs["persistent_workers"] = bool(loader_cfg.get("persistent_workers", True)) and train
         kwargs["prefetch_factor"] = int(loader_cfg.get("prefetch_factor", 2))
     return kwargs
 

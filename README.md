@@ -80,6 +80,31 @@ $h \in \{1, p_y, \max_k p_k$, ngưỡng cứng, SoftMatch$\}$, kết hợp cổn
 chuẩn hoá $\sum wD/\sum w$, tiên nghiệm theo tần suất lớp, nhiệt độ cho mô hình thầy,
 mức nhìn thấy ngữ nghĩa $v_\mathrm{sem}$ (CAM), gộp vùng biên trimap, Split-BN.
 
+### Chạy nhiều thí nghiệm song song trên một GPU
+
+```bash
+bash tools/run_ablations.sh                              # 23 ablation, 3 việc cùng lúc
+JOBS=2 WORKERS=6 SEEDS="0 1 2" bash tools/run_ablations.sh
+CONFIGS="configs/e*.yaml" bash tools/run_ablations.sh    # nhóm thí nghiệm chính E0--E6
+```
+
+Script có hàng đợi, bỏ qua thí nghiệm đã có `summary.json` (chạy lại được sau khi
+ngắt), tạo phân chia dữ liệu và nạp trọng số ImageNet **một lần** trước khi phân nhánh,
+và chỉ khởi động việc mới khi GPU còn trống `MIN_FREE_MB` (2800) và RAM còn trống
+`MIN_FREE_RAM_MB` (5000). Mỗi thí nghiệm ghi log riêng vào `checkpoints/_logs/<name>.log`.
+
+Thông lượng đo trên RTX 4060 Laptop 8 GB / 16 core (3 thí nghiệm ResNet-18 × 4 epoch):
+
+| `JOBS` | `WORKERS` | Tổng thời gian | Tăng tốc | GPU đỉnh | RAM trống thấp nhất |
+|---|---|---|---|---|---|
+| 1 | 8 | 205 s | 1,00× | 2,9 GB | --- |
+| 2 | 6 | 153 s | 1,34× | 4,5 GB | 6,3 GB |
+| 3 | 4 | 131 s | **1,56×** | 6,6 GB | 3,3 GB |
+
+GPU đã gần bão hoà với một thí nghiệm nên lợi ích của song song là lấp khoảng trống
+khi nạp dữ liệu và khi đánh giá, không phải nhân tuyến tính. Quá 3 việc thì CPU và RAM
+trở thành điểm nghẽn, tổng thời gian không giảm thêm.
+
 ## 4. Đánh giá
 
 Giao thức test giống nhau cho mọi thí nghiệm: vật che trên tiền cảnh với hạt giống cố

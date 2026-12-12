@@ -38,8 +38,9 @@ data:
     batch_size: 64                # 64 ảnh gốc + 64 ảnh che = batch 2B
     eval_batch_size: 128
     num_workers: 8
+    eval_num_workers: 4             # loader đánh giá không dùng worker thường trú
     pin_memory: true
-    persistent_workers: true
+    persistent_workers: true        # chỉ áp cho loader huấn luyện
     prefetch_factor: 2
     drop_last: true
 
@@ -124,3 +125,6 @@ eval:
 
 output:
   root: checkpoints
+  keep_best: true                 # false -> xoá trọng số sau khi đã quét ρ (chỉ giữ JSON)
+  keep_last: false                # last.pth (129 MB) chỉ cần cho --resume; xoá khi lượt chạy
+                                  # đã xong. Đặt true nếu ổ đĩa thoải mái và muốn giữ lại.

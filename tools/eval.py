@@ -84,9 +84,17 @@ def aggregate_files(patterns: List[str], latex: bool = False) -> Dict[str, objec
     paths: List[str] = []
     for pattern in patterns:
         matches = sorted(glob.glob(pattern))
-        paths.extend(matches if matches else [pattern])
+        if matches:
+            paths.extend(matches)
+        elif Path(pattern).is_file():
+            paths.append(pattern)
+        else:
+            logger.info(f"bỏ qua (không khớp file nào): {pattern}")
     if not paths:
-        raise SystemExit("Không tìm thấy file nào khớp mẫu đã cho.")
+        raise SystemExit(
+            "Không tìm thấy file sweep_*.json nào. Hãy huấn luyện trước, hoặc kiểm tra "
+            "đường dẫn (nhớ đặt mẫu trong dấu nháy để shell không tự mở rộng)."
+        )
 
     grouped: Dict[str, List[Dict[str, object]]] = defaultdict(list)
     for path in paths:

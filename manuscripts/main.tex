@@ -65,13 +65,13 @@
 \title{\textbf{Học nhất quán hiệu chỉnh theo mức nhìn thấy\\cho phân loại giống chó, mèo dưới che khuất một phần}\\[4pt]
 \large Visibility-Gated and Visibility-Calibrated Consistency Learning\\for Robust Fine-Grained Pet Classification}
 \author{[Tên tác giả]\\[2pt]\small [Đơn vị]}
-\date{Bản thảo, tháng 11/2026 --- \textit{chưa có kết quả thực nghiệm}}
+\date{Bản thảo, tháng 12/2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Phân loại ảnh chi tiết (FGVC) phụ thuộc vào những vùng nhỏ như mặt, tai và hoa văn bộ lông. Vì vậy hiệu suất giảm mạnh khi đối tượng bị che một phần. Học nhất quán (consistency learning) là cách phổ biến để tăng độ bền: buộc dự đoán trên ảnh bị che giống dự đoán trên ảnh gốc. Tuy nhiên, khi phần lớn thông tin nhận diện đã mất, ép mô hình đưa ra cùng một dự đoán tự tin là một mục tiêu không đạt được và có thể gây hại. Bài báo này trình bày một khung thống nhất, trong đó mỗi phương pháp consistency được xác định bởi một cặp (trọng số mẫu $w$, phân phối đích $\bt$). Trong khung này, chúng tôi xét hai cơ chế: (i) \emph{visibility-gating}, giảm trọng số consistency theo tỷ lệ tiền cảnh còn nhìn thấy $v$ (đo bằng segmentation mask) và theo độ tin cậy trên ảnh gốc; (ii) \emph{Visibility-Calibrated Consistency} (VCC), thay đích bằng $\bt = \alpha(v)\,\bp + (1-\alpha(v))\,\bu$. Phân tích cho thấy: gating chỉ thay đổi tốc độ học, không thay đổi điểm tối ưu của từng mẫu; ngược lại, VCC là hậu nghiệm Bayes dưới một mô hình ``đủ hoặc mất thông tin'', giữ nguyên thứ tự giữa các lớp, đặt một trần độ tin cậy giảm dần theo mức che, và chứa Soft Augmentation như trường hợp riêng khi đích gốc là nhãn one-hot. Chúng tôi đề xuất giao thức thực nghiệm trên Oxford-IIIT Pet với che khuất có kiểm soát trên tiền cảnh. \textbf{Bản thảo này chưa bao gồm kết quả thực nghiệm}; các bảng kết quả được để trống để điền sau.
+Phân loại ảnh chi tiết (FGVC) phụ thuộc vào những vùng nhỏ như mặt, tai và hoa văn bộ lông. Vì vậy hiệu suất giảm mạnh khi đối tượng bị che một phần. Học nhất quán (consistency learning) là cách phổ biến để tăng độ bền: buộc dự đoán trên ảnh bị che giống dự đoán trên ảnh gốc. Tuy nhiên, khi phần lớn thông tin nhận diện đã mất, ép mô hình đưa ra cùng một dự đoán tự tin là một mục tiêu không đạt được và có thể gây hại. Bài báo này trình bày một khung thống nhất, trong đó mỗi phương pháp consistency được xác định bởi một cặp (trọng số mẫu $w$, phân phối đích $\bt$). Trong khung này, chúng tôi xét hai cơ chế: (i) \emph{visibility-gating}, giảm trọng số consistency theo tỷ lệ tiền cảnh còn nhìn thấy $v$ (đo bằng segmentation mask) và theo độ tin cậy trên ảnh gốc; (ii) \emph{Visibility-Calibrated Consistency} (VCC), thay đích bằng $\bt = \alpha(v)\,\bp + (1-\alpha(v))\,\bu$. Phân tích cho thấy: gating chỉ thay đổi tốc độ học, không thay đổi điểm tối ưu của từng mẫu; ngược lại, VCC là hậu nghiệm Bayes dưới một mô hình ``đủ hoặc mất thông tin'', giữ nguyên thứ tự giữa các lớp, đặt một trần độ tin cậy giảm dần theo mức che, và chứa Soft Augmentation như trường hợp riêng khi đích gốc là nhãn one-hot. Chúng tôi thực hiện giao thức thực nghiệm trên Oxford-IIIT Pet với che khuất có kiểm soát trên tiền cảnh (9 cấu hình, 3 hạt giống mỗi cấu hình). Kết quả cho thấy: phần lớn độ bền đến từ việc che \emph{đúng vùng đối tượng} khi huấn luyện (Top-1 tại mức che 70\% tăng từ 14,0\% lên 66,1\%), còn hạng consistency chỉ đóng góp thêm 1,3 điểm; gating cải thiện không đáng kể, phù hợp với dự đoán lý thuyết rằng gating không đổi điểm tối ưu từng mẫu. Ngược với giả thuyết của chúng tôi, VCC làm \emph{xấu} độ hiệu chỉnh ở mức che nặng (ECE 0,369 so với 0,016 của consistency cố định) vì mô hình trở nên thiếu tự tin: tại mức che 70\%, độ tin cậy trung bình là 0,28 trong khi độ chính xác là 0,65. Phân tích cho thấy nguyên nhân không nằm ở phần dẫn giải Bayes mà ở cách tham số hoá: mức nhìn thấy hiệu dụng ước lượng từ dữ liệu là 0,74 tại mức che 70\%, trong khi $\alpha(v)$ với $k=2$ chỉ cho 0,51. Tính chất bảo toàn thứ tự được xác nhận: VCC vượt Soft Augmentation 1,2 điểm Top-1 và 0,35 điểm Top-5 ở mức che nặng.
 \end{abstract}
 
 \section{Giới thiệu}
@@ -429,7 +429,7 @@ Với E3 ($\bt_i=\bp_i$, $w_i=1$), theo Bổ đề~\ref{lem:grad}, mẫu $i$ đ�
 
 \paragraph{Sinh che khuất.} Khi huấn luyện, vật che (hình chữ nhật hoặc vết không đều, tô xám, nhiễu hoặc kết cấu lấy từ nền ảnh khác) được thêm dần cho đến khi tỷ lệ che trên tiền cảnh đạt $\rho\sim\mathcal{U}[0;0{,}8]$; $v$ được tính chính xác từ mask. Khi kiểm tra, các tập test bị che được sinh với hạt giống cố định tại $\rho\in\{0;0{,}1;0{,}3;0{,}5;0{,}7\}$.
 
-\paragraph{Mô hình và huấn luyện.} ResNet18 \cite{he2016deep} được tiền huấn luyện trên ImageNet \cite{russakovsky2015imagenet}; việc fine-tune trên Pets đã được nghiên cứu bởi \cite{kornblith2019better}. Mô hình được cài đặt bằng PyTorch \cite{paszke2019pytorch} và tối ưu bằng AdamW \cite{loshchilov2019decoupled}, với ảnh $224\times224$ và batch 64 ảnh gốc cộng 64 ảnh che. BatchNorm dùng chung cho hai nhánh; tách BN \cite{xie2020advprop,merchant2020split} là ablation phụ. Siêu tham số chọn trên validation: $\lambda\in\{0{,}5;1;2;4\}$, $k\in\{1;2;3\}$, và tham số cổng. Mỗi cấu hình chạy 3 hạt giống; báo cáo trung bình $\pm$ độ lệch chuẩn.
+\paragraph{Mô hình và huấn luyện.} ResNet18 \cite{he2016deep} được tiền huấn luyện trên ImageNet \cite{russakovsky2015imagenet}; việc fine-tune trên Pets đã được nghiên cứu bởi \cite{kornblith2019better}. Mô hình được cài đặt bằng PyTorch \cite{paszke2019pytorch} và tối ưu bằng AdamW \cite{loshchilov2019decoupled}, với ảnh $224\times224$ và batch 64 ảnh gốc cộng 64 ảnh che. BatchNorm dùng chung cho hai nhánh; tách BN \cite{xie2020advprop,merchant2020split} là ablation phụ. Kết quả chính ở Mục~\ref{sec:results} dùng $\lambda=1$ và $k=2$ cho mọi phương pháp, tức giá trị mặc định chứ không phải giá trị chọn trên validation, để mọi cấu hình được so sánh ở cùng một điểm trong không gian siêu tham số; việc quét $\lambda\in\{0{,}5;1;2;4\}$, $k\in\{1;2;3\}$ và các tham số cổng được báo cáo như thí nghiệm loại trừ. Mỗi cấu hình chạy 3 hạt giống; báo cáo trung bình $\pm$ độ lệch chuẩn.
 
 \paragraph{Các thí nghiệm.} Bảng~\ref{tab:exps} liệt kê các thí nghiệm. Ablation gồm: hàm $D\in\{\KL,\mathrm{JS},\mathrm{MSE}\}$; $h\in\{1,\,p_y,\,\max_k p_k\}$; tích so với $\min$ để kết hợp cổng; và chuẩn hóa trọng số.
 
@@ -471,11 +471,18 @@ Chi phí huấn luyện được báo bằng thời gian mỗi epoch và bộ nh
 \section{Kết quả}
 \label{sec:results}
 
-\noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small\textbf{Lưu ý:} Các thí nghiệm chưa được thực hiện. Mọi ô trong Bảng~\ref{tab:results} được để trống (---) và sẽ được điền sau khi chạy thực nghiệm. Không có con số nào trong bản thảo này là kết quả đo được.}}
+Mọi số liệu dưới đây là trung bình $\pm$ độ lệch chuẩn qua 3 hạt giống, trên 3.669 ảnh test
+của phân chia chính thức. Tất cả cấu hình dùng chung ResNet18 tiền huấn luyện ImageNet,
+30 epoch, AdamW ($\mathrm{lr}=10^{-4}$), ảnh $224\times224$, batch 64 ảnh gốc cộng 64 ảnh che,
+cùng lịch ramp-up sigmoid 5 epoch, và $\lambda=1$, $k=2$ cho mọi phương pháp có hạng
+consistency. Các tập test bị che được sinh một lần với hạt giống cố định và dùng chung cho
+mọi cấu hình, kể cả E0--E2 vốn không dùng consistency khi huấn luyện; mức nhìn thấy đo lại
+trên tập test khớp với mức đặt trước (trung bình $v = 0{,}900$; $0{,}700$; $0{,}501$; $0{,}301$
+tại $\rho = 0{,}1$; $0{,}3$; $0{,}5$; $0{,}7$).
 
-\begin{table}[h]
+\begin{table}[t]
 \centering
-\caption{Kết quả trên tập test Oxford-IIIT Pet (trung bình $\pm$ độ lệch chuẩn qua 3 hạt giống). \emph{Chưa có số liệu.}}
+\caption{Kết quả chính trên tập test Oxford-IIIT Pet (trung bình $\pm$ độ lệch chuẩn qua 3 hạt giống).}
 \label{tab:results}
 \small
 \begin{tabular}{@{}lcccccc@{}}
@@ -484,34 +491,398 @@ Chi phí huấn luyện được báo bằng thời gian mỗi epoch và bộ nh
 \cmidrule(lr){2-4}
 Mã & $0$ & $0{,}3$ & $0{,}7$ & $\mathrm{AUC}_{\mathrm{occ}}$ & ECE ($\rho\!=\!0{,}7$) & Top-5 ($\rho\!=\!0{,}7$) \\
 \midrule
-E0 & --- & --- & --- & --- & --- & --- \\
-E1 & --- & --- & --- & --- & --- & --- \\
-E2 & --- & --- & --- & --- & --- & --- \\
-E3 & --- & --- & --- & --- & --- & --- \\
-E4 & --- & --- & --- & --- & --- & --- \\
-E5 & --- & --- & --- & --- & --- & --- \\
-E6 (VCC) & --- & --- & --- & --- & --- & --- \\
-E6-SA & --- & --- & --- & --- & --- & --- \\
+E0 & 89,12$\pm$0,11 & 73,96$\pm$0,19 & 14,04$\pm$0,83 & 61,00$\pm$0,39 & 0,033$\pm$0,005 & 39,76$\pm$2,03 \\
+E1 & 89,34$\pm$0,21 & 81,71$\pm$0,18 & 49,75$\pm$1,27 & 75,70$\pm$0,40 & 0,053$\pm$0,014 & 83,21$\pm$0,92 \\
+E2 & 88,74$\pm$0,08 & 84,58$\pm$0,24 & 66,07$\pm$0,17 & 81,30$\pm$0,22 & 0,026$\pm$0,004 & 92,60$\pm$0,13 \\
+E3 & \textbf{89,70$\pm$0,18} & 85,48$\pm$0,13 & \textbf{67,37$\pm$0,35} & \textbf{82,13$\pm$0,22} & \textbf{0,016$\pm$0,001} & \textbf{93,08$\pm$0,44} \\
+E4 & 89,49$\pm$0,19 & \textbf{85,65$\pm$0,11} & 66,73$\pm$0,43 & 82,10$\pm$0,17 & 0,026$\pm$0,010 & 92,62$\pm$0,16 \\
+E5 & 89,57$\pm$0,11 & 85,55$\pm$0,06 & 66,63$\pm$0,29 & 81,96$\pm$0,05 & 0,018$\pm$0,001 & 92,64$\pm$0,16 \\
+E6 (VCC) & \textbf{89,82$\pm$0,13} & \textbf{85,76$\pm$0,01} & 64,81$\pm$0,21 & 81,86$\pm$0,17 & 0,369$\pm$0,003 & 91,33$\pm$0,02 \\
+E6-SA & \textbf{89,82$\pm$0,07} & 85,47$\pm$0,10 & 63,60$\pm$0,21 & 81,40$\pm$0,13 & 0,371$\pm$0,002 & 90,99$\pm$0,28 \\
+E6-T & 89,76$\pm$0,23 & 85,59$\pm$0,13 & 65,72$\pm$0,32 & 81,88$\pm$0,22 & 0,245$\pm$0,004 & 92,18$\pm$0,12 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
+\begin{table}[t]
+\centering
+\caption{Top-1 (\%) trên toàn dải mức che và độ suy giảm tương đối $\mathrm{RD}(\rho)$ so với E0
+(tính trên Top-1 trung bình; $\mathrm{RD}<1$ nghĩa là bền hơn E0, càng nhỏ càng tốt).}
+\label{tab:sweep}
+\small
+\begin{tabular}{@{}lccccc|ccc@{}}
+\toprule
+& \multicolumn{5}{c|}{Top-1 (\%) theo $\rho$} & \multicolumn{3}{c}{$\mathrm{RD}(\rho)$} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-9}
+Mã & $0$ & $0{,}1$ & $0{,}3$ & $0{,}5$ & $0{,}7$ & $0{,}3$ & $0{,}5$ & $0{,}7$ \\
+\midrule
+E0 & 89,12 & 86,04 & 73,96 & 45,73 & 14,04 & 1,000 & 1,000 & 1,000 \\
+E1 & 89,34 & 87,23 & 81,71 & 70,62 & 49,75 & 0,504 & 0,432 & 0,527 \\
+E2 & 88,74 & 87,67 & 84,58 & 78,98 & 66,07 & 0,275 & \textbf{0,225} & \textbf{0,302} \\
+E3 & 89,70 & 88,35 & 85,48 & 79,59 & \textbf{67,37} & 0,278 & 0,233 & 0,297 \\
+E4 & 89,49 & 88,35 & 85,65 & \textbf{79,69} & 66,73 & \textbf{0,254} & 0,226 & 0,303 \\
+E5 & 89,57 & 88,41 & 85,55 & 79,30 & 66,63 & 0,265 & 0,237 & 0,306 \\
+E6 (VCC) & 89,82 & \textbf{88,63} & \textbf{85,76} & 79,39 & 64,81 & 0,268 & 0,240 & 0,333 \\
+E6-SA & 89,82 & 88,43 & 85,47 & 78,85 & 63,60 & 0,287 & 0,253 & 0,349 \\
+E6-T & 89,76 & 88,52 & 85,59 & 79,30 & 65,72 & 0,275 & 0,241 & 0,320 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Độ hiệu chỉnh. ECE dùng 15 khoảng. Hai cột cuối là độ tin cậy trung bình và độ chính
+xác tại $\rho=0{,}7$: chênh lệch âm nghĩa là mô hình \emph{thiếu} tự tin.}
+\label{tab:calib}
+\small
+\begin{tabular}{@{}lccccc|ccc@{}}
+\toprule
+& \multicolumn{5}{c|}{ECE theo $\rho$} & \multicolumn{3}{c}{Tại $\rho=0{,}7$} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-9}
+Mã & $0$ & $0{,}1$ & $0{,}3$ & $0{,}5$ & $0{,}7$ & tin cậy & chính xác & NLL \\
+\midrule
+E0 & 0,014 & 0,018 & 0,030 & 0,078 & 0,033 & 0,125 & 0,140 & 3,175 \\
+E1 & 0,018 & 0,014 & 0,013 & 0,018 & 0,053 & 0,451 & 0,498 & 1,712 \\
+E2 & 0,050 & 0,041 & 0,028 & 0,022 & 0,026 & 0,642 & 0,661 & 1,108 \\
+E3 & 0,018 & 0,016 & \textbf{0,016} & \textbf{0,016} & \textbf{0,016} & 0,670 & 0,674 & \textbf{1,058} \\
+E4 & \textbf{0,012} & 0,013 & 0,014 & 0,019 & 0,026 & 0,646 & 0,667 & 1,094 \\
+E5 & \textbf{0,012} & \textbf{0,010} & 0,014 & 0,018 & 0,018 & 0,661 & 0,666 & 1,097 \\
+E6 (VCC) & 0,015 & 0,038 & 0,120 & 0,251 & 0,369 & 0,279 & 0,648 & 1,755 \\
+E6-SA & 0,017 & 0,034 & 0,108 & 0,241 & 0,371 & 0,266 & 0,636 & 1,810 \\
+E6-T & 0,014 & 0,019 & 0,055 & 0,125 & 0,245 & 0,412 & 0,657 & 1,392 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=2 by 1, horizontal sep=1.6cm},
+  width=0.47\linewidth, height=5.6cm,
+  xlabel={Tỷ lệ che trên tiền cảnh $\rho$},
+  xmin=0, xmax=0.7, xtick={0,0.1,0.3,0.5,0.7},
+  ymajorgrids, grid style={gray!20},
+  legend style={font=\scriptsize, cells={anchor=west}},
+  /tikz/mark size=1.6pt
+]
+\nextgroupplot[ylabel={Top-1 (\%)}, ymin=10, ymax=95, legend pos=south west]
+\addplot[gray, mark=*] coordinates {(0,89.12) (0.1,86.04) (0.3,73.96) (0.5,45.73) (0.7,14.04)};
+\addplot[orange!80!black, mark=square*] coordinates {(0,89.34) (0.1,87.23) (0.3,81.71) (0.5,70.62) (0.7,49.75)};
+\addplot[green!50!black, mark=triangle*] coordinates {(0,88.74) (0.1,87.67) (0.3,84.58) (0.5,78.98) (0.7,66.07)};
+\addplot[blue!70!black, mark=diamond*] coordinates {(0,89.70) (0.1,88.35) (0.3,85.48) (0.5,79.59) (0.7,67.37)};
+\addplot[red!75!black, mark=o] coordinates {(0,89.82) (0.1,88.63) (0.3,85.76) (0.5,79.39) (0.7,64.81)};
+\legend{E0, E1, E2, E3, E6 (VCC)}
+\nextgroupplot[ylabel={ECE (15 khoảng)}, ymin=0, ymax=0.40, legend pos=north west]
+\addplot[blue!70!black, mark=diamond*] coordinates {(0,0.018) (0.1,0.016) (0.3,0.016) (0.5,0.016) (0.7,0.016)};
+\addplot[violet, mark=square*] coordinates {(0,0.014) (0.1,0.019) (0.3,0.055) (0.5,0.125) (0.7,0.245)};
+\addplot[red!75!black, mark=o] coordinates {(0,0.015) (0.1,0.038) (0.3,0.120) (0.5,0.251) (0.7,0.369)};
+\addplot[black, dashed, mark=triangle*] coordinates {(0,0.017) (0.1,0.034) (0.3,0.108) (0.5,0.241) (0.7,0.371)};
+\legend{E3, E6-T, E6 (VCC), E6-SA}
+\end{groupplot}
+\end{tikzpicture}
+\caption{(a) Độ chính xác giảm theo mức che: khoảng cách lớn nhất đến từ việc che đúng vùng
+tiền cảnh khi huấn luyện (E0 $\to$ E2), không phải từ hạng consistency. (b) ECE của các phương
+pháp làm mềm đích tăng đơn điệu theo mức che, theo đúng thứ tự mức độ làm mềm
+(E3 không làm mềm, E6-T làm mềm bằng nhiệt độ, E6/E6-SA làm mềm bằng trộn đều).}
+\label{fig:curves}
+\end{figure}
+
+\subsection{Độ bền với che khuất}
+
+Bảng~\ref{tab:results} tóm tắt kết quả chính và Bảng~\ref{tab:sweep} cho toàn dải mức che.
+Mức cơ sở E0 sụp đổ dưới che khuất: Top-1 giảm từ 89,12\% xuống 14,04\% tại $\rho=0{,}7$,
+tức gần mức ngẫu nhiên khi xét rằng $1/C \approx 2{,}7\%$ và Top-5 chỉ còn 39,76\%. Random
+Erasing (E1) thu hẹp đáng kể khoảng cách này ($+35{,}7$ điểm tại $\rho=0{,}7$), nhưng che
+\emph{đúng vùng tiền cảnh} theo mask trimap (E2) tốt hơn hẳn ($+16{,}3$ điểm so với E1).
+Đây là kết quả rõ nhất của toàn bộ nghiên cứu: phần lớn độ bền đến từ việc \emph{chọn đúng
+vùng để che} khi tăng cường dữ liệu, chứ không từ dạng hàm mục tiêu.
+
+Thêm hạng consistency vào E2 chỉ đem lại $+1{,}3$ điểm (E3: 67,37\% so với E2: 66,07\%) và
+$+0{,}8$ điểm $\mathrm{AUC}_{\mathrm{occ}}$. Toàn bộ sáu biến thể consistency (E3--E6-T) nằm
+trong dải 3,8 điểm tại $\rho=0{,}7$ và dải 0,7 điểm $\mathrm{AUC}_{\mathrm{occ}}$. Nói cách khác,
+khi vật che đã được đặt đúng chỗ thì việc chọn cặp $(w,\bt)$ ảnh hưởng tương đối nhỏ đến
+\emph{độ chính xác}; như sẽ thấy ở Mục~\ref{sec:res-h2}, ảnh hưởng đến \emph{độ hiệu chỉnh}
+thì lớn.
+
+\subsection{H1: gating cải thiện rất ít}
+
+Theo Bảng~\ref{tab:sweep}, tại $\rho=0{,}3$ visibility-gating giảm $\mathrm{RD}$ từ 0,278 (E3) xuống 0,254 (E4); tại
+$\rho=0{,}5$ từ 0,233 xuống 0,226. Thêm confidence-gating (E5) lại không tốt hơn E3 tại
+$\rho=0{,}5$ (0,237 so với 0,233). Mọi chênh lệch đều $\le 0{,}024$, cùng cỡ với biến động giữa
+các hạt giống (độ lệch chuẩn Top-1 từ 0,06 đến 0,43 điểm). Vì vậy \textbf{H1 chỉ được ủng hộ
+yếu}: E4 nhất quán tốt hơn E3 ở mức che vừa nhưng biên độ không có ý nghĩa thực tiễn, còn E5
+thì không. Điều này phù hợp với Hệ quả sau Mệnh đề~\ref{prop:gating}: gating không thay đổi
+điểm tối ưu từng mẫu, nên không dạy mô hình điều gì mới --- nó chỉ làm chậm lực kéo $\bq_i$
+về $\bp_i$.
+
+\subsection{H2: VCC làm xấu độ hiệu chỉnh --- giả thuyết bị phản chứng}
+\label{sec:res-h2}
+
+Giả thuyết H2 dự đoán E6 có ECE thấp nhất khi $\rho\ge0{,}5$. Dữ liệu cho điều ngược lại, với
+biên độ rất lớn: ECE của E6 là 0,251 tại $\rho=0{,}5$ và 0,369 tại $\rho=0{,}7$, so với 0,016 của
+E3 ở cả hai mức --- tệ hơn khoảng 20 lần. NLL cũng xấu hơn (1,755 so với 1,058), nên kết luận
+không phụ thuộc vào cách chọn độ đo hiệu chỉnh: log-loss là quy tắc chấm điểm chặt.
+
+Hướng lệch cho biết nguyên nhân. Tại $\rho=0{,}7$, E6 đạt độ chính xác 0,648 nhưng độ tin cậy
+trung bình chỉ 0,279 (Bảng~\ref{tab:calib}): mô hình \emph{thiếu} tự tin, chứ không phải quá tự
+tin. Chênh lệch $0{,}648-0{,}279 = 0{,}369$ trùng với ECE, nghĩa là sai số hiệu chỉnh gần như
+hoàn toàn là độ lệch một phía. Ba quan sát xác nhận nguồn gốc là \emph{bản thân việc làm mềm
+theo $\alpha(v)$}, không phải việc dùng $\bp$ thay cho $\be_y$:
+\begin{enumerate}[leftmargin=*,itemsep=1pt]
+  \item E6-SA dùng cùng $\alpha(v)$ nhưng đích one-hot, cho ECE gần như y hệt (0,371 so với 0,369);
+  \item E6-T làm mềm nhẹ hơn (nhiệt độ, $T_{\max}=4$) cho ECE trung gian (0,245) và độ tin cậy
+        trung gian (0,412);
+  \item ECE của cả ba tăng đơn điệu theo $\rho$ đúng theo thứ tự mức độ làm mềm
+        (Hình~\ref{fig:curves}b), trong khi E3--E5 giữ ECE phẳng quanh 0,016--0,026.
+\end{enumerate}
+
+\paragraph{Mức nhìn thấy hiệu dụng.} Mệnh đề~\ref{prop:bayes} chỉ cho đích hiệu chỉnh \emph{nếu}
+$\alpha(v)$ đúng bằng $P(S=1\mid v)$. Ta kiểm tra giả thiết này ngay trên dữ liệu. Dưới
+Giả thiết~\ref{ass:sufficiency}, độ chính xác trên ảnh bị che phải thoả
+$\mathrm{acc}(\rho) = \alpha\,\mathrm{acc}(0) + (1-\alpha)/C$, nên
+\begin{equation}
+  \label{eq:alpha-emp}
+  \hat\alpha(\rho) \;=\; \frac{\mathrm{acc}(\rho) - 1/C}{\mathrm{acc}(0) - 1/C}.
+\end{equation}
+Bảng~\ref{tab:alpha} cho thấy $\hat\alpha$ đo từ E2 và E3 --- hai mô hình huấn luyện độc lập
+bằng hai hàm mục tiêu khác nhau --- trùng nhau tới ba chữ số thập phân, nên đây là một đại
+lượng của \emph{bài toán}, không phải của mô hình. Giá trị $\hat\alpha(0{,}7)\approx0{,}74$ lớn
+hơn nhiều $\alpha(0{,}3)=0{,}51$ mà $k=2$ đưa ra: với 30\% tiền cảnh còn nhìn thấy, ảnh vẫn mang
+nhiều thông tin hơn mức mô hình đa thức $k=2$ giả định. Đích VCC vì thế quá phẳng, và mô hình
+học đúng cái nó được dạy. Sai sót nằm ở \emph{cách tham số hoá} $\alpha$, không ở phần dẫn giải
+Bayes; so khớp \eqref{eq:alpha-emp} với $1-(1-v)^k$ cho $k\approx3$ tại $\rho=0{,}5$ và
+$k\approx4$ tại $\rho=0{,}7$.
+
+\begin{table}[t]
+\centering
+\caption{Mức nhìn thấy hiệu dụng $\hat\alpha$ theo \eqref{eq:alpha-emp}, so với $\alpha(v)=1-(1-v)^k$.}
+\label{tab:alpha}
+\small
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+$\rho$ & $v$ & $\hat\alpha$ (từ E2) & $\hat\alpha$ (từ E3) & $k=1$ & $k=2$ & $k=3$ & $k=4$ \\
+\midrule
+0,1 & 0,9 & 0,988 & 0,985 & 0,900 & 0,990 & 0,999 & 1,000 \\
+0,3 & 0,7 & 0,952 & 0,952 & 0,700 & 0,910 & 0,973 & 0,992 \\
+0,5 & 0,5 & 0,886 & 0,884 & 0,500 & 0,750 & \textbf{0,875} & 0,938 \\
+0,7 & 0,3 & 0,736 & 0,743 & 0,300 & 0,510 & 0,657 & \textbf{0,760} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{H3: bảo toàn thứ tự có lợi, nhưng biên độ nhỏ}
+
+So sánh E6 với E6-SA tách riêng đúng một yếu tố: cả hai dùng cùng $\alpha(v)$ và cùng $k$, chỉ
+khác ở chỗ đích được làm mềm từ $\bp$ hay từ $\be_y$. VCC tốt hơn ở mọi mức che nặng:
+$+1{,}21$ điểm Top-1 và $+0{,}35$ điểm Top-5 tại $\rho=0{,}7$, $+0{,}54$ và $+0{,}13$ tại
+$\rho=0{,}5$, cùng $+1{,}11$ điểm Macro-F1 tại $\rho=0{,}7$ (64,38 so với 63,27). Các chênh lệch
+này nhỏ nhưng nhất quán qua cả 3 hạt giống (độ lệch chuẩn $\le0{,}28$). Vậy \textbf{H3 được ủng
+hộ}: giữ lại quan hệ giữa các giống trong đích (Mệnh đề~\ref{prop:props}(a)) có giá trị thực tế,
+đúng như lập luận ``tri thức tối''. Tuy nhiên cả hai vẫn thấp hơn E3, nên lợi ích của việc bảo
+toàn thứ tự không đủ bù cho tổn thất do làm mềm đích quá mức.
+
+\subsection{H4: không mất độ chính xác trên ảnh sạch}
+
+Mọi phương pháp nằm trong khoảng $[-0{,}37; +0{,}71]$ điểm so với E0 trên ảnh sạch, nên
+\textbf{H4 được ủng hộ}. Đáng chú ý là các phương pháp consistency đều \emph{cao hơn} E0
+(E6 và E6-SA: $+0{,}71$ và $+0{,}70$ điểm; E3: $+0{,}58$), còn cấu hình duy nhất thấp hơn E0 là
+E2 ($-0{,}37$), tức phương án huấn luyện trực tiếp trên ảnh bị che mà không có nhánh ảnh gốc.
+Điều này cho thấy giữ một nhánh ảnh gốc trong hàm mục tiêu giúp bảo toàn hiệu suất trên dữ liệu
+không bị che.
+
+\subsection{Chi phí}
+
+Các cấu hình hai nhánh cần 2.478 MB bộ nhớ GPU đỉnh so với 1.575 MB của cấu hình một nhánh
+(hệ số 1,57), và khoảng gấp đôi lượng tính toán vì mỗi bước truyền $2B$ ảnh. Trên RTX 4060
+Laptop, thời gian mỗi epoch là 8,6 giây (hai nhánh) so với 3,8 giây (một nhánh). Các lần chạy
+báo cáo ở đây thực hiện trên GPU dùng chung, nơi thời gian mỗi epoch biến động từ 5,5 đến
+26,1 giây giữa các phiên dù lượng tính toán như nhau, nên chúng tôi không dùng số đo đó để so
+sánh chi phí giữa các phương pháp.
+
+\subsection{Thí nghiệm loại trừ}
+\label{sec:ablation}
+
+Bảng~\ref{tab:ablation} trình bày 23 thí nghiệm loại trừ, mỗi thí nghiệm đổi đúng một thành phần
+so với E6 và dùng cùng dữ liệu, cùng lịch huấn luyện, cùng 3 hạt giống.
+
+\begin{table}[t]
+\centering
+\caption{Thí nghiệm loại trừ. Mỗi dòng đổi đúng một thành phần so với E6 ở dòng đầu.}
+\label{tab:ablation}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+& \multicolumn{3}{c}{Top-1 (\%) theo $\rho$} & & \\
+\cmidrule(lr){2-4}
+Cấu hình & $0$ & $0{,}3$ & $0{,}7$ & ECE ($\rho\!=\!0{,}7$) & $\mathrm{AUC}_{\mathrm{occ}}$ \\
+\midrule
+E6 (VCC), $k=2$, $\lambda=1$ & 89{,}82$\pm$0{,}13 & 85{,}76$\pm$0{,}01 & 64{,}81$\pm$0{,}21 & 0{,}369$\pm$0{,}003 & 81{,}86$\pm$0{,}17 \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{Siêu tham số của $\alpha(v)$ và $\lambda$}} \\
+\quad $k=1$ & 89{,}86$\pm$0{,}08 & 84{,}83$\pm$0{,}14 & 60{,}34$\pm$0{,}28 & 0{,}451$\pm$0{,}002 & 80{,}24$\pm$0{,}09 \\
+\quad $k=3$ & 89{,}72$\pm$0{,}16 & 85{,}66$\pm$0{,}13 & 65{,}87$\pm$0{,}14 & 0{,}273$\pm$0{,}001 & 81{,}90$\pm$0{,}07 \\
+\quad $\lambda=0{,}5$ & 89{,}70$\pm$0{,}21 & 85{,}17$\pm$0{,}20 & 61{,}15$\pm$0{,}30 & 0{,}364$\pm$0{,}005 & 80{,}60$\pm$0{,}11 \\
+\quad $\lambda=2$ & 89{,}64$\pm$0{,}12 & 86{,}01$\pm$0{,}05 & 65{,}96$\pm$0{,}26 & 0{,}373$\pm$0{,}002 & 82{,}08$\pm$0{,}10 \\
+\quad $\lambda=4$ & 89{,}23$\pm$0{,}23 & 85{,}77$\pm$0{,}34 & 67{,}25$\pm$0{,}38 & 0{,}381$\pm$0{,}004 & 82{,}16$\pm$0{,}26 \\
+\addlinespace[2pt]
+\multicolumn{6}{@{}l}{\textit{Hàm cổng độ tin cậy $h(c)$}} \\
+\quad $h\equiv1$ (bỏ cổng) & 89{,}85$\pm$0{,}03 & 85{,}83$\pm$0{,}16 & 65{,}05$\pm$0{,}38 & 0{,}370$\pm$0{,}004 & 81{,}84$\pm$0{,}10 \\
+\quad $c=\max_k p_k$ & 90{,}00$\pm$0{,}10 & 85{,}84$\pm$0{,}13 & 65{,}04$\pm$0{,}28 & 0{,}371$\pm$0{,}004 & 81{,}93$\pm$0{,}18 \\
+\quad ngưỡng cứng $\tau=0{,}8$ & 89{,}65$\pm$0{,}05 & 85{,}65$\pm$0{,}20 & 64{,}38$\pm$0{,}10 & 0{,}365$\pm$0{,}002 & 81{,}59$\pm$0{,}18 \\
+\quad SoftMatch & 89{,}87$\pm$0{,}08 & 85{,}90$\pm$0{,}08 & 64{,}99$\pm$0{,}09 & 0{,}376$\pm$0{,}002 & 81{,}90$\pm$0{,}10 \\
+\addlinespace[2pt]
+\multicolumn{6}{@{}l}{\textit{Kết hợp cổng và thu gọn}} \\
+\quad $w=g(v)h(c)$ & 89{,}81$\pm$0{,}16 & 85{,}55$\pm$0{,}17 & 62{,}94$\pm$0{,}24 & 0{,}369$\pm$0{,}002 & 81{,}24$\pm$0{,}19 \\
+\quad kết hợp bằng $\min$ & 89{,}92$\pm$0{,}14 & 85{,}80$\pm$0{,}23 & 63{,}04$\pm$0{,}40 & 0{,}369$\pm$0{,}004 & 81{,}46$\pm$0{,}19 \\
+\quad chuẩn hoá $\sum wD/\sum w$ & 89{,}83$\pm$0{,}12 & 85{,}94$\pm$0{,}21 & 65{,}19$\pm$0{,}48 & 0{,}370$\pm$0{,}003 & 81{,}91$\pm$0{,}16 \\
+\addlinespace[2pt]
+\multicolumn{6}{@{}l}{\textit{Hàm phân kỳ $D$}} \\
+\quad Jensen--Shannon & 89{,}82$\pm$0{,}13 & 83{,}66$\pm$0{,}33 & 50{,}16$\pm$0{,}35 & 0{,}355$\pm$0{,}004 & 77{,}21$\pm$0{,}20 \\
+\quad MSE ($\lambda=4$) & 89{,}59$\pm$0{,}10 & 69{,}89$\pm$0{,}62 & 9{,}90$\pm$0{,}83 & 0{,}059$\pm$0{,}009 & 57{,}24$\pm$0{,}16 \\
+\addlinespace[2pt]
+\multicolumn{6}{@{}l}{\textit{Phân phối đích}} \\
+\quad $\pi$ = tần suất lớp & 89{,}71$\pm$0{,}09 & 85{,}57$\pm$0{,}18 & 64{,}76$\pm$0{,}25 & 0{,}371$\pm$0{,}004 & 81{,}67$\pm$0{,}08 \\
+\quad nhiệt độ thầy $T=2$ & 89{,}61$\pm$0{,}05 & 83{,}37$\pm$0{,}36 & 59{,}20$\pm$0{,}44 & 0{,}410$\pm$0{,}005 & 78{,}96$\pm$0{,}26 \\
+\addlinespace[2pt]
+\multicolumn{6}{@{}l}{\textit{Mức nhìn thấy và cách sinh vật che}} \\
+\quad $v_{\mathrm{sem}}$ có trọng số CAM & 89{,}92$\pm$0{,}08 & 85{,}93$\pm$0{,}07 & 63{,}57$\pm$0{,}41 & 0{,}368$\pm$0{,}005 & 81{,}60$\pm$0{,}10 \\
+\quad tiền cảnh gộp vùng biên & 89{,}70$\pm$0{,}18 & 85{,}50$\pm$0{,}14 & 65{,}00$\pm$0{,}55 & 0{,}384$\pm$0{,}005 & 81{,}72$\pm$0{,}09 \\
+\quad chỉ dùng hình chữ nhật & 89{,}43$\pm$0{,}30 & 82{,}39$\pm$0{,}19 & 46{,}78$\pm$0{,}32 & 0{,}303$\pm$0{,}012 & 75{,}21$\pm$0{,}19 \\
+\quad tô bằng kết cấu & 89{,}31$\pm$0{,}13 & 82{,}36$\pm$0{,}59 & 36{,}30$\pm$3{,}01 & 0{,}278$\pm$0{,}021 & 73{,}25$\pm$1{,}07 \\
+\addlinespace[2pt]
+\multicolumn{6}{@{}l}{\textit{Chuẩn hoá và hàm mục tiêu}} \\
+\quad Split-BN & 88{,}77$\pm$0{,}07 & 77{,}11$\pm$0{,}20 & 13{,}16$\pm$1{,}03 & 0{,}056$\pm$0{,}009 & 62{,}80$\pm$0{,}41 \\
+\quad CE trên cả hai nhánh & 89{,}25$\pm$0{,}19 & 85{,}78$\pm$0{,}34 & 68{,}16$\pm$0{,}28 & 0{,}270$\pm$0{,}004 & 82{,}52$\pm$0{,}17 \\
+\quad E4 với cổng sigmoid & 89{,}92$\pm$0{,}13 & 85{,}65$\pm$0{,}12 & 64{,}73$\pm$0{,}31 & 0{,}073$\pm$0{,}008 & 81{,}77$\pm$0{,}19 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Hiệu chỉnh $\alpha$: cơ chế được xác nhận.} Phân tích ở Mục~\ref{sec:res-h2} dự đoán
+rằng tăng $k$ --- tức đưa $\alpha(v)$ lên gần $\hat\alpha$ --- phải làm giảm ECE. Dữ liệu xác nhận
+điều này một cách đơn điệu trên cả ba điểm: với $k=1,2,3$ thì $\alpha(0{,}3)$ bằng $0{,}300$;
+$0{,}510$; $0{,}657$, độ tin cậy trung bình tại $\rho=0{,}7$ bằng 0{,}153; 0{,}279;
+0{,}386, và ECE giảm theo: 0{,}451; 0{,}369; 0{,}273. Độ chính xác cũng tăng cùng chiều
+(60{,}34\%; 64{,}81\%; 65{,}87\%). Vậy hệ số trộn là biến chi phối, đúng như lập luận.
+
+Tuy nhiên dự đoán định lượng của chúng tôi chỉ đúng một phần. Tốc độ giảm là khoảng 0{,}089
+đơn vị ECE cho mỗi bước $k$, nên ngoại suy tới $k=4$ (giá trị khớp $\hat\alpha(0{,}7)$) chỉ cho ECE
+cỡ $0{,}19$ --- vẫn cao hơn một bậc so với 0{,}016 của E3. Nguyên nhân là $\bt$ chỉ \emph{đặt
+trần} cho độ tin cậy chứ không ấn định nó: với $k=3$, trần tại $v=0{,}3$ là $0{,}666$, xấp xỉ đúng
+độ chính xác đạt được (0{,}659), nhưng độ tin cậy thực tế (0{,}386) nằm thấp hơn trần rất
+nhiều. Hiệu chỉnh $\alpha$ vì vậy là điều kiện cần, không phải điều kiện đủ.
+
+\paragraph{$\lambda$ tách rời độ chính xác khỏi độ hiệu chỉnh.} Tăng $\lambda$ từ $0{,}5$ lên 4 làm
+Top-1 tại $\rho=0{,}7$ tăng từ 61{,}15\% lên 67{,}25\% và $\mathrm{AUC}_{\mathrm{occ}}$ từ
+80{,}60 lên 82{,}16, trong khi ECE gần như không đổi (0{,}364 so với 0{,}381). Tại
+$\lambda=4$, VCC \emph{bắt kịp} E3 về độ chính xác (67{,}25\% so với 67{,}37\%;
+$\mathrm{AUC}_{\mathrm{occ}}$ 82{,}16 so với 82{,}13) mà sai số hiệu chỉnh không đổi. Nói cách
+khác, $\lambda$ điều khiển mức đóng góp của hạng consistency vào việc học biểu diễn, còn \emph{hình
+dạng} của $\bt$ điều khiển độ hiệu chỉnh; hai trục này gần như độc lập.
+
+\paragraph{Cổng độ tin cậy không đóng góp gì.} Năm biến thể của $h$ nằm trong dải 0{,}67 điểm
+tại $\rho=0{,}7$, cùng cỡ với biến động giữa các hạt giống. Bỏ cổng hoàn toàn ($h\equiv1$) cho
+65{,}05\%, không thấp hơn $h=p_y$ (64{,}81\%). Thành phần $w=h(c)$ của phương pháp đề xuất vì
+vậy không có tác dụng đo được. Ngược lại, \emph{thêm} visibility-gating vào VCC thì có hại: Top-1 tại
+$\rho=0{,}7$ giảm còn 62{,}94\% ($-$1{,}87 điểm), và kết hợp bằng $\min$ cũng vậy
+(63{,}04\%) --- mẫu bị che nặng khi đó vừa bị làm phẳng đích vừa bị giảm trọng số. Chuẩn hoá
+$\sum wD/\sum w$ chỉ đổi không đáng kể (65{,}19\%).
+
+\paragraph{Hàm phân kỳ là lựa chọn then chốt.} Thay KL bằng JS làm Top-1 tại $\rho=0{,}7$ giảm còn
+50{,}16\%, còn MSE thì sụp đổ: 9{,}90\% và $\mathrm{AUC}_{\mathrm{occ}}$ 57{,}24 ---
+\emph{thấp hơn cả E0} (61{,}00), dù trên ảnh sạch vẫn bình thường (89{,}59\%). Đây là xác
+nhận thực nghiệm cho Nhận xét ở Mục~\ref{sec:theory}: $\nabla_{\zt}\mathrm{MSE} = \tfrac2C
+J(\bq)(\bq-\bp)$ triệt tiêu khi $\bq$ bão hoà, nên trên ảnh bị che nặng --- đúng nơi cần sửa nhiều
+nhất --- hạng này gần như không sinh gradient.
+
+\paragraph{Split-BN phá vỡ suy luận.} Tách BatchNorm cho hai nhánh giữ được độ chính xác trên ảnh
+sạch (88{,}77\%) nhưng làm Top-1 tại $\rho=0{,}7$ rơi xuống 13{,}16\%. Nguyên nhân mang
+tính cấu trúc: khi suy luận chỉ BN chính được dùng, trong khi nhánh ảnh bị che đã huấn luyện bằng BN
+phụ, nên thống kê của ảnh bị che không bao giờ đi vào mô hình được triển khai. Khác với AdvProp
+\cite{xie2020advprop} nơi nhánh phụ được chủ ý loại bỏ, ở đây phân phối của nhánh phụ \emph{chính là}
+phân phối lúc kiểm tra.
+
+\paragraph{Cách sinh vật che ảnh hưởng mạnh.} Dùng riêng hình chữ nhật cho 46{,}78\% và tô bằng
+kết cấu cho 36{,}30\%, so với 64{,}81\% của cấu hình mặc định (trộn hình chữ nhật với vết không
+đều, tô bằng màu trung bình). Cần nêu rõ một yếu tố gây nhiễu: giao thức kiểm tra dùng vết không đều
+tô màu trung bình, nên một phần khoảng cách này là do \emph{lệch phân phối giữa huấn luyện và kiểm
+tra} về hình dạng và vật liệu vật che, không phải do chất lượng nội tại của phép tăng cường. Bản thân
+điều đó cũng là một kết quả: độ bền với che khuất nhạy với \emph{diện mạo} của vật che, nên kết luận
+từ một giao thức có kiểm soát duy nhất cần được kiểm tra lại với nhiều loại vật che.
+
+\paragraph{Cấu hình tốt nhất: cross-entropy trên cả hai nhánh.} Thêm CE với nhãn cứng cho nhánh ảnh
+bị che, tức $\CE(\bz,y)+\CE(\zt,y)+\lambda w\KL(\bt\|\bq)$, cho kết quả tốt nhất trong toàn bộ 32
+cấu hình của nghiên cứu: Top-1 68{,}16\% tại $\rho=0{,}7$ và $\mathrm{AUC}_{\mathrm{occ}}$
+82{,}52, vượt cả E3 (67{,}37\% và 82{,}13). Nó đồng thời sửa được một phần thiếu hụt độ tin
+cậy (ECE 0{,}270 so với 0{,}369; độ tin cậy 0{,}412 so với 0{,}279), phù hợp với kỳ
+vọng rằng nhãn cứng kéo độ tin cậy lên trong khi đích mềm vẫn giữ vai trò điều hoà.
+
+\paragraph{Các thay đổi không có tác dụng.} Mức nhìn thấy ngữ nghĩa có trọng số CAM không giúp ích
+(63{,}57\% so với 64{,}81\%), nên ở dạng CAM đơn giản này nó chưa đo ``thông tin mất đi'' tốt
+hơn tỷ lệ pixel. Thay $\bu$ bằng tần suất lớp không đổi gì (64{,}76\%), phù hợp với nhận xét
+rằng Oxford-IIIT Pet gần như cân bằng. Gộp vùng biên trimap vào tiền cảnh cũng vậy (65{,}00\%).
+Áp nhiệt độ $T=2$ cho mô hình thầy làm xấu cả hai chỉ số (59{,}20\% và ECE 0{,}410), đúng chiều
+với kết luận rằng làm mềm thêm thì tệ thêm. Cuối cùng, dùng cổng sigmoid cho E4 thay cho dạng đa thức
+làm giảm độ chính xác (64{,}73\% so với 66{,}73\% của E4) vì $g(0{,}3)=0{,}12$ gần như loại
+bỏ các mẫu bị che nặng khỏi quá trình học.
+
 \section{Thảo luận và hạn chế}
 \label{sec:discussion}
 
-\paragraph{Tỷ lệ pixel không bằng tỷ lệ thông tin.} Che 30\% ở mặt khác hẳn che 30\% ở đuôi. Vì vậy $v$ chỉ là một ước lượng thô cho $P(S=1)$ trong Giả thiết~\ref{ass:sufficiency}. Mức nhìn thấy ngữ nghĩa $v_{\mathrm{sem}}$ (Mục~\ref{sec:factor}), hoặc mức nhìn thấy riêng của vùng đầu (bộ dữ liệu có sẵn bounding box đầu \cite{parkhi2012cats}), là hướng cải tiến trực tiếp.
+\paragraph{Tỷ lệ pixel không bằng tỷ lệ thông tin.} Che 30\% ở mặt khác hẳn che 30\% ở đuôi. Vì vậy $v$ chỉ là một ước lượng thô cho $P(S=1)$ trong Giả thiết~\ref{ass:sufficiency}. Thực nghiệm cho thấy đây không phải một hạn chế nhỏ mà là nguyên nhân trực tiếp làm H2 thất bại: mức nhìn thấy hiệu dụng đo được là $\hat\alpha(0{,}7)\approx0{,}74$ trong khi $\alpha(v)$ với $k=2$ chỉ cho $0{,}51$ (Bảng~\ref{tab:alpha}). Hai hướng khắc phục: (i) \emph{hiệu chỉnh $\alpha$ trên dữ liệu} --- ước lượng $\hat\alpha(\rho)$ trên tập validation theo \eqref{eq:alpha-emp} rồi khớp $k$, thay vì mượn $k=2$ từ \cite{liu2023soft} vốn được chọn cho bài toán và cách che khác; (ii) mức nhìn thấy ngữ nghĩa $v_{\mathrm{sem}}$ (Mục~\ref{sec:factor}), hoặc mức nhìn thấy riêng của vùng đầu (bộ dữ liệu có sẵn bounding box đầu \cite{parkhi2012cats}). Nhận xét rộng hơn: một phương pháp dạy mô hình ``tự tin đúng mức'' chỉ hiệu chỉnh tốt khi \emph{mức đúng} được ước lượng đúng; nếu không, nó chỉ chuyển sai số từ quá tự tin sang thiếu tự tin.
 
-\paragraph{Độ tin cậy của mô hình thầy.} Đích VCC kế thừa sai số hiệu chỉnh của $\bp$; mạng sâu hiện đại thường hiệu chỉnh kém \cite{guo2017calibration}. Trọng số $h(c)=p_y$ giảm lan truyền đích sai, nhưng không sửa được việc $\bp$ quá tự tin. Có thể áp temperature scaling cho $\bp$ trước khi trộn.
+\paragraph{Che đúng vùng quan trọng hơn chọn hàm mục tiêu.} Trong giao thức của chúng tôi, chuyển từ Random Erasing sang che theo mask tiền cảnh đem lại $+16{,}3$ điểm Top-1 tại $\rho=0{,}7$, trong khi toàn bộ sáu biến thể consistency chỉ trải trên 3,8 điểm. Nếu mục tiêu là độ bền với che khuất, việc đầu tư vào \emph{nơi} đặt vật che khi tăng cường dữ liệu đáng giá hơn việc tinh chỉnh cặp $(w,\bt)$. Kết quả này cũng là một lời nhắc rằng mốc so sánh cần đủ mạnh: nếu chỉ so E6 với E0 hoặc E1, VCC sẽ trông như một cải tiến lớn ($+50{,}8$ và $+15{,}1$ điểm tại $\rho=0{,}7$), trong khi so với E2 --- cùng cách che, chỉ khác hàm mục tiêu --- thì nó \emph{thua} 1,3 điểm.
+
+\paragraph{Độ tin cậy của mô hình thầy.} Đích VCC kế thừa sai số hiệu chỉnh của $\bp$; mạng sâu hiện đại thường hiệu chỉnh kém \cite{guo2017calibration}. Trọng số $h(c)=p_y$ giảm lan truyền đích sai, nhưng không sửa được việc $\bp$ quá tự tin, và có thể áp temperature scaling cho $\bp$ trước khi trộn. Cần lưu ý rằng trong thực nghiệm của chúng tôi, nhánh ảnh gốc hiệu chỉnh khá tốt (ECE $0{,}015$ tại $\rho=0$) nên đây không phải nguồn sai số chi phối; hệ số trộn $\alpha$ mới là nguồn chi phối.
 
 \paragraph{Tương tác với các tăng cường khác.} Siedel và cộng sự nhận thấy lợi ích của làm mềm thích nghi biến mất khi kết hợp nhiều loại tăng cường \cite{siedel2026combined}. Vì vậy cần kiểm tra lại các kết luận khi dùng pipeline tăng cường đa dạng hơn.
 
-\paragraph{Chi phí.} Mỗi bước truyền $2B$ ảnh, nên chi phí tính toán xấp xỉ gấp đôi E0--E2. Điều này cần được báo cáo minh bạch.
+\paragraph{Chi phí.} Mỗi bước truyền $2B$ ảnh, nên chi phí tính toán xấp xỉ gấp đôi và bộ nhớ GPU đỉnh gấp 1,57 lần so với E0--E2 (Mục~\ref{sec:results}). Với mức tăng $1{,}3$ điểm Top-1 của E3 so với E2, cái giá này cần được cân nhắc tuỳ ứng dụng.
 
 \paragraph{Giả thiết đơn giản hóa.} Mô hình ``đủ hoặc mất thông tin'' là một xấp xỉ nhị phân của một quá trình liên tục. Phân phối tiên nghiệm đều chỉ phù hợp với dữ liệu cân bằng.
 
 \section{Kết luận}
 
-Chúng tôi đã đặt các phương pháp consistency vào một khung trọng số--đích thống nhất và phân biệt hai cách xử lý ảnh bị che nặng. Visibility-gating chỉ giảm tốc độ kéo về đích, không đổi điểm tối ưu. Visibility-Calibrated Consistency thay đích bằng hậu nghiệm Bayes dưới mô hình ``đủ hoặc mất thông tin''. Các tính chất bảo toàn thứ tự, trần độ tin cậy và entropy đơn điệu cho thấy VCC phù hợp với đặc thù của FGVC. Bước tiếp theo là thực hiện giao thức ở Mục~\ref{sec:exp} để kiểm chứng các giả thuyết H1--H4.
+Chúng tôi đã đặt các phương pháp consistency vào một khung trọng số--đích thống nhất, phân biệt
+hai cách xử lý ảnh bị che nặng, và kiểm chứng chúng trên Oxford-IIIT Pet với che khuất có kiểm
+soát trên tiền cảnh.
+
+Phần lý thuyết được thực nghiệm ủng hộ ở hai điểm. Thứ nhất, visibility-gating không thay đổi
+điểm tối ưu từng mẫu (Mệnh đề~\ref{prop:gating}) và trên thực tế cải thiện không đáng kể: mọi
+chênh lệch $\mathrm{RD}$ giữa E3, E4 và E5 đều nằm trong biến động giữa các hạt giống. Thứ hai,
+tính bảo toàn thứ tự (Mệnh đề~\ref{prop:props}(a)) có giá trị đo được: VCC vượt Soft Augmentation
+$1{,}21$ điểm Top-1 và $1{,}11$ điểm Macro-F1 tại mức che 70\%, nhất quán qua cả ba hạt giống.
+
+Giả thuyết trung tâm thì không đứng vững. VCC \emph{làm xấu} độ hiệu chỉnh ở mức che nặng
+(ECE $0{,}369$ so với $0{,}016$ của consistency cố định) và không vượt được consistency cố định
+về độ chính xác. Nguyên nhân không nằm ở phần dẫn giải Bayes (Mệnh đề~\ref{prop:bayes}) mà ở
+giả thiết ngầm rằng $\alpha(v)=1-(1-v)^k$ với $k=2$ xấp xỉ đúng $P(S=1\mid v)$: mức nhìn thấy
+hiệu dụng ước lượng từ chính dữ liệu là $0{,}74$ tại mức che 70\%, gấp rưỡi giá trị $0{,}51$ mà
+$k=2$ đưa ra, nên đích bị làm phẳng quá mức và mô hình học thành thiếu tự tin. Đáng chú ý là ước
+lượng này trùng nhau tới ba chữ số giữa hai mô hình huấn luyện độc lập, nên nó là một đại lượng
+của bài toán và có thể đo trên tập validation trước khi huấn luyện.
+
+Kết quả thực tiễn nổi bật nhất lại không nằm ở hàm mục tiêu: chuyển vật che từ vị trí ngẫu nhiên
+sang vùng tiền cảnh theo mask đem lại $+16{,}3$ điểm Top-1 tại mức che 70\%, lớn hơn nhiều so
+với dải $3{,}8$ điểm giữa toàn bộ các biến thể consistency. Chúng tôi xem đây là một mốc so sánh
+mà các công trình về độ bền với che khuất nên báo cáo.
+
+Các thí nghiệm loại trừ (Mục~\ref{sec:ablation}) xác nhận cơ chế này và làm rõ giới hạn của nó.
+Tăng $k$ từ 1 lên 3 làm độ tin cậy tăng đơn điệu ($0{,}153 \to 0{,}386$) và ECE giảm đơn điệu
+($0{,}451 \to 0{,}273$), đúng chiều dự đoán; nhưng ngoại suy cho thấy $\alpha$ được hiệu chỉnh là
+điều kiện cần chứ chưa đủ, vì $\bt$ chỉ đặt \emph{trần} cho độ tin cậy. Hai kết quả khác đáng lưu ý:
+$\lambda$ điều khiển độ chính xác gần như độc lập với độ hiệu chỉnh --- tại $\lambda=4$, VCC bắt kịp
+E3 về độ chính xác mà ECE không đổi --- còn cổng độ tin cậy $h(c)$, một thành phần của phương pháp đề
+xuất, không có tác dụng đo được. Cấu hình tốt nhất trong toàn bộ 32 cấu hình không phải VCC thuần mà
+là VCC cộng cross-entropy trên cả hai nhánh (Top-1 $68{,}16\%$ tại mức che 70\%,
+$\mathrm{AUC}_{\mathrm{occ}}$ $82{,}52$), tức nhãn cứng trên ảnh bị che kéo lại phần độ tin cậy mà
+đích mềm đã lấy đi.
+
+Hướng tiếp theo gồm: tìm cách ấn định độ tin cậy thay vì chỉ đặt trần cho nó; thay tỷ lệ pixel bằng
+một ước lượng thông tin tốt hơn mức nhìn thấy ngữ nghĩa dạng CAM vốn chưa cho cải thiện; và kiểm tra
+lại các kết luận với nhiều loại vật che, vì Mục~\ref{sec:ablation} cho thấy độ bền nhạy với diện mạo
+của vật che.
 
 \bibliographystyle{ieeetr}
 \bibliography{refs}

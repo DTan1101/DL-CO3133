@@ -227,6 +227,9 @@ class PetDataset(Dataset):
         train: True -> biến đổi ngẫu nhiên; False -> resize/center-crop tất định.
         rho: nếu khác None, mọi mẫu bị che đúng mức ρ này (dùng cho test sweep).
         eval_seed: hạt giống cho che khuất tất định khi đánh giá.
+        return_clean: trả về ``image`` hay không. Khi đánh giá, mô hình chỉ nhận ảnh
+            (có thể bị che) nên bỏ nhánh ảnh gốc giúp giảm một nửa lượng dữ liệu
+            truyền qua shared memory của DataLoader.
     """
 
     def __init__(
@@ -236,12 +239,14 @@ class PetDataset(Dataset):
         train: Optional[bool] = None,
         rho: Optional[float] = None,
         eval_seed: int = 12345,
+        return_clean: bool = True,
     ) -> None:
         self.cfg = cfg
         self.split = split
         self.train = (split == "train") if train is None else bool(train)
         self.rho = rho
         self.eval_seed = int(eval_seed)
+        self.return_clean = bool(return_clean)
 
         root = Path(cfg.get("root", "datasets/Oxford-IIIT_Pet_Dataset"))
         self.root = root if root.is_absolute() else REPO_ROOT / root
@@ -366,7 +371,9 @@ class PetDataset(Dataset):
                 sample["mask_fg"] = torch.from_numpy(fg).to(torch.uint8)
                 sample["mask_occ"] = torch.zeros_like(sample["mask_fg"])
 
-        sample["image"] = self.normalize(clean)
+        # Không có vật che -> ảnh gốc là đầu vào duy nhất, luôn phải trả về.
+        if self.return_clean or self.occluder is None:
+            sample["image"] = self.normalize(clean)
         return sample
 
 
