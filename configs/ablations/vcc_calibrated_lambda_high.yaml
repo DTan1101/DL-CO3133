@@ -1,0 +1,20 @@
+# Nhánh đối chứng cho Hệ quả 5(c): CỐ Ý đặt λ lệch khỏi giá trị công thức.
+#
+# λ_config = 4  =>  λ_lý-thuyết = 8  =>  q*_y = (1 + 8·0,4665)/9 = 0,526 tại ρ=0,7.
+#
+# DỰ ĐOÁN: độ tin cậy phải THẤP hơn nhánh λ_config=0,788 khoảng 0,15 đơn vị, tức
+# ECE tệ hơn. Đây là phần kiểm tra CHIỀU của Hệ quả 5: khi nhánh ảnh che có CE nhãn
+# cứng thì tăng λ làm GIẢM độ tin cậy (ngược với trường hợp VCC thuần, nơi tăng λ
+# chỉ làm tăng độ chính xác và gần như không đổi ECE).
+_base_: ../e6_vcc.yaml
+name: abl_vcc_calib_lambda_high
+
+loss:
+  ce_branch: both
+  consistency:
+    lambda: 4.0
+    target:
+      k: 2.0
+    gate:
+      visibility: {kind: none}
+      confidence: {kind: none}     # w = 1 để ánh xạ λ chính xác

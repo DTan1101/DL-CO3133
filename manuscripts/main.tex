@@ -80,14 +80,58 @@ Phân loại ảnh chi tiết (fine-grained visual classification, FGVC) yêu c�
 
 Hai hướng phổ biến để tăng độ bền là tăng cường dữ liệu dạng xóa vùng \cite{zhong2020random,devries2017cutout,singh2017hide,yun2019cutmix} và học nhất quán \cite{laine2017temporal,tarvainen2017mean,zheng2016stability,hendrycks2020augmix}. Học nhất quán thêm một hạng phạt $D(\bp,\bq)$ giữa dự đoán $\bp$ trên ảnh gốc và $\bq$ trên ảnh biến đổi. Ngầm định của hạng phạt này là ảnh biến đổi vẫn giữ đủ thông tin để đưa ra cùng một dự đoán. Với che khuất mạnh trong FGVC, ngầm định đó không còn đúng. Nếu 70\% con mèo bị che, bao gồm gần hết khuôn mặt, thì việc ép $\bq$ bằng $\bp$ (ví dụ ``Siamese 80\%'') là bắt mô hình tự tin về điều nó không thể thấy. Hệ quả có thể là học các tương quan giả với nền ảnh \cite{krothapalli2020adaptive} và làm trầm trọng thêm vấn đề tự tin quá mức vốn có của mạng sâu \cite{guo2017calibration}.
 
-\paragraph{Đóng góp.} Bài báo có bốn đóng góp:
-\begin{enumerate}[leftmargin=*,itemsep=2pt]
-  \item Một \textbf{khung trọng số--đích thống nhất} (Mục~\ref{sec:framework}), trong đó consistency cố định, visibility-gating, confidence-gating, Soft Augmentation \cite{liu2023soft} và phương pháp đề xuất đều là các trường hợp riêng, phân biệt bởi cặp $(w_i,\bt_i)$.
-  \item \textbf{Visibility-Calibrated Consistency (VCC)}: thay vì chỉ giảm trọng số, VCC đổi đích thành một phân phối được làm mềm theo mức nhìn thấy $v$. Mức nhìn thấy được đo chính xác từ segmentation mask của tiền cảnh.
-  \item \textbf{Phân tích toán học} (Mục~\ref{sec:theory}): gradient bị chặn; gating không đổi điểm tối ưu từng mẫu; VCC là hậu nghiệm Bayes dưới mô hình ``đủ hoặc mất thông tin''; các tính chất bảo toàn thứ tự, trần độ tin cậy và entropy đơn điệu; Soft Augmentation là trường hợp riêng; điều kiện để phân rã $w=w_v w_c$.
-  \item Một \textbf{giao thức thực nghiệm} có kiểm soát trên Oxford-IIIT Pet (Mục~\ref{sec:exp}), gồm các thí nghiệm loại trừ (ablation) để tách đóng góp của từng thành phần.
+\paragraph{Đóng góp.} Bài báo xuất phát từ một phương pháp đề xuất --- Visibility-Calibrated
+Consistency --- nhưng kết quả thực nghiệm phủ định giả thuyết trung tâm về nó. Chúng tôi báo cáo cả
+phần phủ định đó và những gì thu được từ nó:
+\begin{enumerate}[leftmargin=*,itemsep=3pt]
+  \item Một \textbf{khung trọng số--đích thống nhất} (Mục~\ref{sec:framework}), trong đó consistency
+  cố định, visibility-gating, confidence-gating, Soft Augmentation \cite{liu2023soft} và VCC đều là
+  trường hợp riêng, phân biệt bởi cặp $(w_i,\bt_i)$. Giá trị của khung này hoá ra không nằm ở việc
+  sinh ra một phương pháp tốt hơn mà ở chỗ nó cho phép quét từng trục riêng biệt, và kết quả là
+  \textbf{trục trọng số rỗng}: giữ nguyên đích rồi đổi $w$ chỉ làm Top-1 thay đổi trong $0{,}8$ điểm
+  và ECE trong $0{,}012$, trong khi đổi đích làm Top-1 thay đổi $8{,}2$ điểm và ECE $0{,}43$ --- hai
+  trục chênh nhau một bậc về độ chính xác và gần hai bậc về độ hiệu chỉnh (Mục~\ref{sec:results}).
+  Điều này khớp với dự đoán lý thuyết rằng gating không đổi điểm tối ưu từng mẫu.
+
+  \item \textbf{Phân tích toán học} (Mục~\ref{sec:theory}) với ba dự đoán phủ định được thực nghiệm
+  xác nhận --- gating chỉ đổi tốc độ học chứ không đổi điểm tối ưu; MSE cho gradient triệt tiêu khi
+  dự đoán bão hoà, và thực tế làm độ bền tụt xuống \emph{dưới} mức cơ sở không tăng cường; đích mềm
+  bảo toàn thứ tự giữa các lớp mang lại cải thiện đo được so với nhãn one-hot làm mềm --- cùng một
+  phân tích điểm tối ưu của hàm mục tiêu \emph{kết hợp} (Mệnh đề~\ref{prop:combined}) cho
+  $\bq^\star=(\be_y+\lambda\bt)/(1+\lambda)$, biến độ tin cậy thành đại lượng thiết kế được qua
+  \eqref{eq:lambda-star}.
+
+  \item \textbf{Một cách đo mức nhìn thấy hiệu dụng} (Mục~\ref{sec:res-h2}): từ chính mô hình ``đủ
+  hoặc mất thông tin'' suy ra $\hat\alpha(\rho)=\frac{\mathrm{acc}(\rho)-1/C}{\mathrm{acc}(0)-1/C}$,
+  ước lượng được trên tập validation. Giá trị này trùng nhau tới $\pm0{,}003$ giữa hai mô hình huấn
+  luyện độc lập bằng hai hàm mục tiêu khác nhau, nên nó đo một tính chất của \emph{bài toán} chứ
+  không của mô hình. Nhờ đó siêu tham số $k$ trở thành đại lượng đo được thay vì giá trị vay từ công
+  trình khác --- và chính sự lệch giữa $\hat\alpha$ và $\alpha(v)$ với $k=2$ giải thích vì sao VCC
+  làm xấu độ hiệu chỉnh.
+
+  \item \textbf{Một phân rã nguồn gốc độ bền} trên giao thức có kiểm soát ở Oxford-IIIT Pet
+  (Mục~\ref{sec:exp}), gồm 9 cấu hình chính và 23 thí nghiệm loại trừ, mỗi cấu hình 3 hạt giống.
+  Kết quả mạnh nhất độc lập với phương pháp đề xuất: chuyển vật che từ vị trí ngẫu nhiên sang vùng
+  tiền cảnh theo mask đem lại $+16{,}3$ điểm Top-1 ở mức che nặng, lớn hơn nhiều so với dải
+  $3{,}8$ điểm giữa toàn bộ sáu biến thể consistency. Vì vậy chúng tôi đề nghị mọi công trình tuyên
+  bố cải tiến ở cấp hàm mục tiêu cho độ bền che khuất đều phải báo cáo mốc ``che theo tiền cảnh''
+  (E2): so với mức cơ sở không tăng cường, VCC hơn $50{,}8$ điểm; so với E2, nó thua $1{,}3$ điểm.
 \end{enumerate}
-Về tính mới, chúng tôi lưu ý rằng từng thành phần đều có tiền lệ: làm mềm đích theo mức biến đổi \cite{liu2023soft,siedel2026combined,krothapalli2020adaptive}, trọng số consistency theo độ tin cậy \cite{sohn2020fixmatch,chen2023softmatch,yu2019uncertainty,hoyer2023mic}, và đích mềm từ mô hình thầy \cite{hinton2015distilling}. Đóng góp của bài báo là kết hợp chúng một cách có nguyên lý cho FGVC dưới che khuất, cùng với phân tích lý thuyết đi kèm.
+
+\paragraph{Kết quả phủ định cần nêu rõ.} Lập luận ở hai đoạn trên --- rằng ép ảnh bị che nặng phải
+khớp dự đoán trên ảnh gốc là một mục tiêu không đạt được --- \emph{không} được dữ liệu ủng hộ.
+Consistency KL cố định, đúng cái bị phê phán, lại cho độ chính xác cao nhất trong các biến thể
+consistency và độ hiệu chỉnh tốt nhất (ECE $0{,}016$ tại mức che 70\%). Ngược lại VCC, phương pháp
+được thiết kế để sửa vấn đề đó, cho ECE $0{,}369$ vì mô hình trở nên \emph{thiếu} tự tin. Phần dẫn
+giải Bayes (Mệnh đề~\ref{prop:bayes}) vẫn đúng về mặt toán học; điều sai là giả thiết ngầm rằng
+$\alpha(v)=1-(1-v)^k$ với $k=2$ xấp xỉ đúng $P(S=1\mid v)$. Chúng tôi giữ nguyên phần phân tích và
+trình bày cả phép đo cho thấy nó thất bại ở đâu, vì theo chúng tôi đó là phần có giá trị chuyển giao
+nhất của công trình: một lập luận tối ưu Bayes chỉ mạnh bằng đầu vào được ước lượng yếu nhất của nó.
+
+Về tính mới, chúng tôi lưu ý rằng từng thành phần đều có tiền lệ: làm mềm đích theo mức biến đổi
+\cite{liu2023soft,siedel2026combined,krothapalli2020adaptive}, trọng số consistency theo độ tin cậy
+\cite{sohn2020fixmatch,chen2023softmatch,yu2019uncertainty,hoyer2023mic}, và đích mềm từ mô hình
+thầy \cite{hinton2015distilling}.
 
 \section{Công trình liên quan}
 \label{sec:related}
@@ -296,6 +340,49 @@ Với mỗi mẫu cố định, xét bài toán $\min_{\bq\in\Simplex} w\,\KL(\b
 \begin{corollary}
 Dưới E3, E4 và E5, với mọi ảnh bị che có $w_i>0$, đích tối ưu của consistency vẫn là $\bp_i$, \emph{bất kể} mức nhìn thấy $v_i$. Gating chỉ làm chậm quá trình kéo $\bq_i$ về $\bp_i$. Với cổng cứng ($w_i=0$), hành vi của mô hình trên ảnh đó hoàn toàn không bị ràng buộc, mà do thiên kiến quy nạp của mạng quyết định. Không phương pháp nào trong ba phương pháp này \emph{dạy} mô hình giảm độ tin cậy khi thông tin mất đi.
 \end{corollary}
+
+\subsection{Điểm tối ưu của hàm mục tiêu kết hợp}
+\label{sec:combined}
+
+Mệnh đề~\ref{prop:gating} xét hạng consistency một cách cô lập. Nhưng nhánh ảnh bị che có thể
+đồng thời nhận cross-entropy với nhãn cứng, và khi đó điểm tối ưu không còn là $\bt$.
+
+\begin{proposition}
+\label{prop:combined}
+Với mỗi mẫu cố định, $\bt\in\Simplex$ và $\lambda>0$, nghiệm duy nhất của
+\[
+  \min_{\bq\in\Simplex}\ \CE(\bq,\be_y) + \lambda\,\KL(\bt\,\|\,\bq)
+  \qquad\text{là}\qquad
+  \bq^\star=\frac{\be_y+\lambda\,\bt}{1+\lambda},
+\]
+tức $q^\star_y=\frac{1+\lambda t_y}{1+\lambda}$ và $q^\star_j=\frac{\lambda t_j}{1+\lambda}$ với $j\neq y$.
+\end{proposition}
+\begin{proof}
+Hàm mục tiêu là $-\log q_y-\lambda\sum_j t_j\log q_j$ cộng một hằng số theo $\bq$, lồi chặt trên
+$\Simplex$. Với nhân tử Lagrange $\mu$ cho ràng buộc $\sum_j q_j=1$, điều kiện dừng cho
+$j\neq y$ là $-\lambda t_j/q_j+\mu=0$, tức $q_j=\lambda t_j/\mu$; với $j=y$ là
+$-(1+\lambda t_y)/q_y+\mu=0$, tức $q_y=(1+\lambda t_y)/\mu$. Cộng lại:
+$\mu=\;(1+\lambda t_y)+\lambda(1-t_y)=1+\lambda$.
+\end{proof}
+
+\begin{corollary}
+\label{cor:combined}
+(a) $q^\star_y\ge t_y$, dấu bằng chỉ khi $t_y=1$: nhãn cứng luôn \emph{nâng} độ tin cậy so với đích
+mềm. (b) Thứ tự giữa các lớp $j\neq y$ được bảo toàn vì $q^\star_j\propto t_j$, nên ``tri thức tối''
+không bị mất. (c) Muốn độ tin cậy đạt một mức $c^\star\in(t_y,1)$ định trước thì chọn
+\begin{equation}
+  \label{eq:lambda-star}
+  \lambda=\frac{1-c^\star}{c^\star-t_y}.
+\end{equation}
+(d) Khi $\lambda\to\infty$ ta có $\bq^\star\to\bt$: VCC không có CE trên nhánh ảnh che là trường hợp
+giới hạn, và lúc đó trần độ tin cậy của Mệnh đề~\ref{prop:props}(b) trở thành chính độ tin cậy.
+\end{corollary}
+
+Hệ quả~\ref{cor:combined}(c) đáng chú ý vì nó biến độ hiệu chỉnh thành một đại lượng \emph{thiết kế
+được}: nếu ta ước lượng được độ chính xác mong đợi ở mức che $\rho$ thì đặt $c^\star$ bằng giá trị
+đó và giải $\lambda$ theo \eqref{eq:lambda-star}. Mục~\ref{sec:ablation} kiểm chứng chiều của
+Mệnh đề~\ref{prop:combined} và cũng chỉ ra giới hạn của nó: điểm tối ưu từng mẫu không phải điểm mà
+mô hình đã huấn luyện thực sự đạt tới.
 
 \subsection{VCC là hậu nghiệm Bayes dưới mô hình ``đủ hoặc mất thông tin''}
 
@@ -811,12 +898,35 @@ tra} về hình dạng và vật liệu vật che, không phải do chất lư�
 điều đó cũng là một kết quả: độ bền với che khuất nhạy với \emph{diện mạo} của vật che, nên kết luận
 từ một giao thức có kiểm soát duy nhất cần được kiểm tra lại với nhiều loại vật che.
 
-\paragraph{Cấu hình tốt nhất: cross-entropy trên cả hai nhánh.} Thêm CE với nhãn cứng cho nhánh ảnh
-bị che, tức $\CE(\bz,y)+\CE(\zt,y)+\lambda w\KL(\bt\|\bq)$, cho kết quả tốt nhất trong toàn bộ 32
-cấu hình của nghiên cứu: Top-1 68{,}16\% tại $\rho=0{,}7$ và $\mathrm{AUC}_{\mathrm{occ}}$
-82{,}52, vượt cả E3 (67{,}37\% và 82{,}13). Nó đồng thời sửa được một phần thiếu hụt độ tin
-cậy (ECE 0{,}270 so với 0{,}369; độ tin cậy 0{,}412 so với 0{,}279), phù hợp với kỳ
-vọng rằng nhãn cứng kéo độ tin cậy lên trong khi đích mềm vẫn giữ vai trò điều hoà.
+\paragraph{Cross-entropy trên cả hai nhánh: cấu hình cao nhất, và kiểm chứng
+Mệnh đề~\ref{prop:combined}.} Thêm CE với nhãn cứng cho nhánh ảnh bị che, tức
+$\CE(\bz,y)+\CE(\zt,y)+\lambda w\KL(\bt\|\bq)$, cho giá trị điểm cao nhất trong toàn bộ 32 cấu hình
+của nghiên cứu: Top-1 68{,}16\% tại $\rho=0{,}7$ và $\mathrm{AUC}_{\mathrm{occ}}$ 82{,}52, so với
+67{,}37\% và 82{,}13 của E3. Cần nói rõ rằng \emph{khoảng cách này chưa phân biệt được với ba hạt
+giống}: kiểm định Welch cho $p=0{,}07$ với Top-1 và $p=0{,}13$ với $\mathrm{AUC}_{\mathrm{occ}}$,
+và các giá trị $\mathrm{AUC}_{\mathrm{occ}}$ của từng hạt giống còn chồng lấn
+($82{,}33$; $82{,}75$; $82{,}47$ so với $82{,}37$; $82{,}18$; $81{,}83$). Kết luận đúng mức là
+cấu hình này \emph{không thua} E3 chứ chưa thể nói là hơn.
+
+Hiệu ứng rõ ràng và tách bạch được lại nằm ở độ hiệu chỉnh: so với VCC thuần, độ tin cậy tại
+$\rho=0{,}7$ tăng từ $0{,}279$ lên $0{,}412$ và ECE giảm từ $0{,}369$ xuống $0{,}270$
+($p<10^{-4}$ cho cả hai). Đây đúng là chiều mà Hệ quả~\ref{cor:combined}(a) dự đoán.
+
+Về độ lớn, cần quy đổi hệ số cho khớp với Mệnh đề~\ref{prop:combined}. Cài đặt của chúng tôi lấy
+trung bình hai hạng cross-entropy, nên nhánh ảnh bị che thực sự nhận
+$\tfrac12\CE(\zt,y)+\lambda w\,\KL(\bt\|\bq)$; chia cho $\tfrac12$ thì hệ số trong
+Mệnh đề~\ref{prop:combined} là $\lambda_{\mathrm{hd}}=2\lambda w$, với $w=h(c)$ đo được bằng
+$0{,}909$ ở cấu hình này, tức $\lambda_{\mathrm{hd}}=1{,}82$. Với $k=2$ và độ tin cậy trên ảnh sạch
+đo được $0{,}889$ ta có $t_y\approx0{,}467$, nên Mệnh đề~\ref{prop:combined} dự đoán
+$q^\star_y\approx0{,}656$, trong khi giá trị đo được là $0{,}412$; VCC thuần tương ứng là
+$\bq^\star=\bt$, tức $0{,}467$ so với $0{,}279$ đo được. Nghĩa là \textbf{mô hình đã huấn luyện nằm
+thấp hơn điểm tối ưu từng mẫu $0{,}19$ đơn vị với VCC thuần và $0{,}24$ đơn vị với CE hai nhánh ---
+một độ lệch gần như không đổi}, còn \emph{khoảng cách} giữa hai cấu hình thì khớp chiều và cùng cỡ độ
+lớn ($+0{,}132$ đo được so với $+0{,}189$ dự đoán). Ba nguyên nhân của độ lệch: hai nhánh dùng
+chung trọng số nên nhánh ảnh gốc cũng kéo tham số; khi huấn luyện $\rho\sim\mathcal{U}[0;0{,}8]$
+trong khi kiểm tra ở $\rho$ cố định; và tối ưu hữu hạn không đạt cực tiểu. Hệ quả cho lý thuyết:
+\emph{phân tích trong không gian đích đặt được trần và chỉ đúng chiều, nhưng không ấn định độ tin
+cậy của mô hình thu được} --- đây là khoảng trống rõ nhất giữa Mục~\ref{sec:theory} và số liệu.
 
 \paragraph{Các thay đổi không có tác dụng.} Mức nhìn thấy ngữ nghĩa có trọng số CAM không giúp ích
 (63{,}57\% so với 64{,}81\%), nên ở dạng CAM đơn giản này nó chưa đo ``thông tin mất đi'' tốt

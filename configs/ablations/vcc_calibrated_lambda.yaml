@@ -1,0 +1,34 @@
+# Kiểm chứng Hệ quả 5(c): chọn λ theo công thức thay vì dò.
+#
+# Hệ quả 5(c):  λ = (1 - c*) / (c* - t_y)   với c* là độ tin cậy mong muốn.
+#
+# Thiết kế tại ρ = 0,7 (v = 0,3; k = 2), mọi đầu vào đo trên E3/validation,
+# KHÔNG dùng kết quả của chính cấu hình này:
+#   acc(0)   = 0,8969                      (độ chính xác trên ảnh sạch)
+#   α̂(0,7)   = 0,7434                      (mức nhìn thấy hiệu dụng, pt. (7))
+#   c*       = α̂·acc(0) + (1-α̂)/C = 0,6737  (độ chính xác kỳ vọng ở ρ=0,7)
+#   p_y      = 0,8887                      (độ tin cậy trên ảnh gốc)
+#   t_y      = α(0,3)·p_y + (1-α)/C = 0,4665
+#   λ_lý-thuyết = (1-0,6737)/(0,6737-0,4665) = 1,575
+#
+# Ánh xạ sang cài đặt: ce_branch=both lấy TRUNG BÌNH hai hạng CE, nên nhánh ảnh che
+# thấy 0,5·CE + λ_config·KL, tức λ_lý-thuyết = 2·λ_config (đã kiểm chứng số học).
+#   => λ_config = 1,575 / 2 = 0,788
+#
+# Bắt buộc h ≡ 1 để w = 1, nếu không thì λ hiệu dụng bị nhân thêm h(c) ≈ 0,97.
+#
+# DỰ ĐOÁN (Mệnh đề 4): độ tin cậy ≈ 0,932 / 0,927 / 0,885 / 0,800 / 0,674
+# tại ρ = 0 / 0,1 / 0,3 / 0,5 / 0,7, tức bám sát độ chính xác ở MỌI mức che
+# => ECE phải xuống cỡ E3 (0,016--0,03), thay vì 0,369 của VCC thuần.
+_base_: ../e6_vcc.yaml
+name: abl_vcc_calib_lambda
+
+loss:
+  ce_branch: both
+  consistency:
+    lambda: 0.788
+    target:
+      k: 2.0
+    gate:
+      visibility: {kind: none}
+      confidence: {kind: none}     # w = 1 để ánh xạ λ chính xác

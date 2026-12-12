@@ -1,0 +1,784 @@
+% Compile: tectonic vcc.tex   (or: pdflatex vcc && bibtex vcc && pdflatex vcc && pdflatex vcc)
+\documentclass[runningheads]{llncs}
+
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}            % phải nạp trước newtxmath
+\usepackage{newtxtext}
+\usepackage[varvw]{newtxmath}   % tự cung cấp ký hiệu AMS, nên KHÔNG nạp amssymb
+\usepackage{bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.17}
+\emergencystretch=1em
+
+% llncs.cls đã định nghĩa sẵn theorem/lemma/proposition/corollary/definition/remark
+% (dùng chung một bộ đếm theo kiểu LNCS); chỉ `assumption` là thiếu.
+\spnewtheorem{assumption}[theorem]{Assumption}{\bfseries}{\itshape}
+
+% ---------- Notation ----------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Simplex}{\Delta^{C-1}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\CE}{\mathrm{CE}}
+\newcommand{\sg}{\operatorname{sg}}
+\newcommand{\bp}{\bm{p}}
+\newcommand{\bq}{\bm{q}}
+\newcommand{\bt}{\bm{t}}
+\newcommand{\bu}{\bm{u}}
+\newcommand{\bz}{\bm{z}}
+\newcommand{\be}{\bm{e}}
+\newcommand{\xt}{\tilde{x}}
+\newcommand{\zt}{\tilde{\bz}}
+\newcommand{\AUC}{\mathrm{AUC}_{\mathrm{occ}}}
+
+\begin{document}
+
+\title{Weight or Target? A Controlled Study of Consistency\\Learning under Partial Occlusion}
+\titlerunning{Weight or Target? Consistency Learning under Occlusion}
+
+\author{Duy-Tan Nguyen et al.}
+\authorrunning{D.-T. Nguyen et al.}
+
+\institute{Ho Chi Minh City University of Technology, HCM-VNU, Vietnam\\
+\email{tan.nguyen231305@hcmut.edu.vn}}
+
+\maketitle
+
+\begin{abstract}
+Fine-grained classification degrades sharply under partial occlusion, and consistency learning
+is the standard remedy: penalise the discrepancy between the prediction on a clean image and on
+an occluded view. When most discriminative evidence is gone, forcing the same confident
+prediction is an unattainable objective. We write every such method as a pair (sample weight
+$w$, target $\bt$) and study two mechanisms: \emph{visibility gating}, which down-weights
+heavily occluded samples, and \emph{Visibility-Calibrated Consistency} (VCC), which replaces the
+target by $\alpha(v)\bp+(1-\alpha(v))\bu$, where $v$ is the visible foreground fraction measured
+from segmentation masks. We prove that gating cannot change the per-sample optimum, that VCC is
+the Bayes posterior under an all-or-nothing sufficiency model, and that the combined objective
+has optimum $\bq^\star=(\be_y+\lambda\bt)/(1+\lambda)$. On Oxford-IIIT Pet with controlled
+foreground occlusion (9 configurations and 23 ablations, three seeds each) our central hypothesis
+is refuted: VCC \emph{worsens} calibration at heavy occlusion (ECE $0.369$ versus $0.016$) by
+making the network \emph{under}-confident. The flaw is not the Bayes argument but the unestimated
+mixing coefficient --- effective visibility measured from the data is $0.74$ at $70\%$ occlusion
+against the $0.51$ implied by the customary $k=2$ --- and we give an estimator for it that agrees
+to $\pm0.003$ across independently trained models. Our strongest finding is objective-independent:
+moving the occluder onto the foreground mask is worth $+16.3$ Top-1 points, while all six
+consistency variants span $3.8$.
+\keywords{Fine-grained visual classification \and Occlusion robustness \and
+Consistency regularization \and Calibration \and Oxford-IIIT Pet.}
+\end{abstract}
+
+\section{Introduction}
+
+Fine-grained visual classification (FGVC) separates categories whose appearance differs only in
+small regions~\cite{wei2022fgia}. Oxford-IIIT Pet~\cite{parkhi2012cats} is typical: 37 cat and
+dog breeds told apart by face shape, ear shape and fur pattern, and in practice the animal is
+often partially hidden. Occluding discriminative parts collapses CNN
+confidence~\cite{zeiler2014visualizing}, humans remain robust where CNNs do
+not~\cite{zhu2019robustness}, and even heavy occlusion augmentation does not by itself yield
+robust classification of occluded objects~\cite{kortylewski2020compositional}.
+
+Two families of remedies dominate: region-erasing
+augmentation~\cite{zhong2020random,devries2017cutout,singh2017hide,yun2019cutmix} and consistency
+learning~\cite{laine2017temporal,tarvainen2017mean,zheng2016stability,hendrycks2020augmix}.
+Consistency adds a penalty $D(\bp,\bq)$ between the prediction $\bp$ on the clean image and $\bq$
+on a transformed view, presupposing that the transformed view still carries enough evidence for
+the same decision. Under heavy occlusion that presupposition fails: if $70\%$ of a cat is hidden,
+including most of the face, forcing $\bq$ towards ``Siamese, $80\%$'' asks the network to be
+confident about what it cannot see, inviting spurious background
+correlation~\cite{krothapalli2020adaptive} and over-confidence~\cite{guo2017calibration}.
+
+This paper sets out to fix that by changing the target rather than the weight, and reports that
+the fix fails. We keep both the analysis and the measurement that locates the failure, because
+the combination is what transfers.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item A \textbf{unified weight--target framework} (Sect.~\ref{sec:framework}) in which fixed
+consistency, visibility gating, confidence gating, Soft Augmentation~\cite{liu2023soft} and VCC
+are special cases distinguished only by $(w_i,\bt_i)$. Its value proved diagnostic rather than
+generative: with the target held fixed, sweeping the weight moves Top-1 by $\le0.8$ points and
+ECE by $\le0.012$, whereas sweeping the target moves Top-1 by $8.2$ points and ECE by $0.43$.
+The \textbf{weight axis is empty}, exactly as Proposition~\ref{prop:gating} predicts.
+
+\item \textbf{Analysis} (Sect.~\ref{sec:theory}) whose three negative predictions are confirmed
+--- gating changes the rate but not the per-sample optimum; the MSE discrepancy has vanishing
+gradients at saturation and in practice drops robustness \emph{below} the no-augmentation
+baseline; order-preserving soft targets beat smoothed one-hot targets --- plus the optimum of the
+\emph{combined} objective (Proposition~\ref{prop:combined}),
+$\bq^\star=(\be_y+\lambda\bt)/(1+\lambda)$, which makes confidence a quantity one can design for.
+
+\item An \textbf{estimator for effective visibility} (Sect.~\ref{sec:h2}):
+$\hat\alpha(\rho)=(\mathrm{acc}(\rho)-1/C)/(\mathrm{acc}(0)-1/C)$ follows from the same
+sufficiency model and is measurable on validation data. It agrees to $\pm0.003$ between two
+models trained independently with different objectives, so it measures a property of the
+\emph{task}, turning the exponent $k$ from a borrowed hyper-parameter into a measurement.
+
+\item A \textbf{decomposition of where robustness comes from}: placing the occluder on the
+foreground mask rather than at a random location is worth $+16.3$ Top-1 points at $70\%$
+occlusion, against a $3.8$-point spread across all six consistency variants. Any claim of an
+objective-level improvement for occlusion robustness should therefore report the
+foreground-occlusion baseline.
+\end{enumerate}
+
+\paragraph{A negative result stated plainly.}
+The motivation above --- that forcing agreement on heavily occluded views is unattainable ---
+is \emph{not} supported by our data. Fixed KL consistency, the very target we criticise, gives
+the best accuracy among consistency variants and the best calibration (ECE $0.016$ at $70\%$
+occlusion). VCC, designed to repair that, gives ECE $0.369$ because the network becomes
+\emph{under}-confident. The Bayes derivation (Proposition~\ref{prop:bayes}) remains
+mathematically correct; what fails is the tacit assumption that $\alpha(v)=1-(1-v)^k$ with $k=2$
+approximates $P(S=1\mid v)$. A Bayes-optimality argument is only as strong as its
+weakest estimated input, and here that input was never estimated at all.
+
+Each ingredient has precedent: transformation-dependent target
+softening~\cite{liu2023soft,siedel2026combined,krothapalli2020adaptive}, confidence-dependent
+consistency weights~\cite{sohn2020fixmatch,chen2023softmatch,yu2019uncertainty,hoyer2023mic},
+and soft targets from a teacher~\cite{hinton2015distilling}.
+
+\section{Related Work}
+
+\paragraph{FGVC, occlusion and erasing augmentation.}
+CNN-based FGVC exploits local feature interaction~\cite{lin2015bilinear} or attention to
+discriminative regions~\cite{fu2017look}; see~\cite{wei2022fgia} for a survey. For occlusion,
+CompositionalNets replace the head with a generative part model to localise
+occluders~\cite{kortylewski2020compositional}, OASIC estimates the occlusion level at test time
+and selects a matching model~\cite{gijzen2026oasic}, and in person re-identification VPM matches
+only on shared visible regions~\cite{sun2019vpm}. Random Erasing~\cite{zhong2020random} and
+Cutout~\cite{devries2017cutout} erase a random rectangle, Hide-and-Seek hides patches so that
+less discriminative parts are learnt~\cite{singh2017hide}, and CutMix mixes labels by pasted
+area~\cite{yun2019cutmix}. For FGVC, SnapMix shows that area-proportional label mixing injects
+label noise and uses CAMs for semantic proportions~\cite{huang2021snapmix}, while KeepAugment
+avoids erasing high-saliency regions~\cite{gong2021keepaugment}.
+
+\paragraph{Consistency, soft targets and confidence weighting.}
+The $\Pi$-model penalises disagreement between two passes of one input~\cite{laine2017temporal};
+Mean Teacher averages the teacher and warns about confirmation bias when self-generated targets
+dominate~\cite{tarvainen2017mean}; Stability Training uses KL between clean and noisy
+views~\cite{zheng2016stability} and AugMix a Jensen--Shannon
+divergence~\cite{hendrycks2020augmix}. Distillation transfers inter-class structure through soft
+teacher distributions~\cite{hinton2015distilling}. Soft Augmentation smooths the one-hot label
+by transformation severity, $p=1-(1-p_{\min})(1-v)^k$~\cite{liu2023soft}; Siedel et al. extend
+this to Random Erasing and find the benefit vanishes when augmentations are
+combined~\cite{siedel2026combined}; Krothapalli and Abbott set the coefficient from the
+object-to-image area ratio~\cite{krothapalli2020adaptive}. On the weighting side, FixMatch keeps
+pseudo-labels above a hard threshold~\cite{sohn2020fixmatch}, SoftMatch uses a truncated Gaussian
+weight~\cite{chen2023softmatch}, UA-MT filters by uncertainty~\cite{yu2019uncertainty}, and MIC
+scales masked consistency by pseudo-label quality~\cite{hoyer2023mic}.
+
+\section{Problem Setting}
+\label{sec:setup}
+
+Let $\mathcal{D}=\{(x_i,y_i,m_i)\}_{i=1}^N$ with image $x_i$, breed label $y_i\in[C]$, $C=37$,
+and foreground mask $m_i\in\{0,1\}^{H\times W}$ taken from the dataset trimaps. The network
+$f_\theta$ produces logits $\bz=f_\theta(x)\in\R^C$. We write $\Simplex$ for the probability
+simplex, $\bu=\tfrac1C\mathbf{1}$ for the uniform distribution, $\be_y$ for a one-hot vector and
+$\sg(\cdot)$ for stop-gradient.
+
+A random geometric transform $T$ (crop, flip, resize) is applied \emph{jointly} to image and
+mask, $(x,m)\leftarrow(T(x),T(m))$. An occlusion operator then draws an occluder mask
+$o\in\{0,1\}^{H\times W}$ and a fill pattern $\eta$ and forms
+$\xt=(1-o)\odot x+o\odot\eta$, so that $x$ and $\xt$ differ only inside the occluder.
+
+\begin{definition}[Visibility]
+The visible foreground fraction is $v=\|m\odot(1-o)\|_1/\|m\|_1\in[0,1]$ and
+$\rho=1-v$ is the foreground occlusion ratio.
+\end{definition}
+
+Masks are used only in training; at test time the model receives an image alone. We write
+$\bp=\sg(\mathrm{softmax}(\bz))$, $\bq=\mathrm{softmax}(\zt)$ with $\zt=f_\theta(\xt)$, and
+$c=p_y$ for the clean-view confidence. The goal is better accuracy and calibration on occluded
+images without sacrificing clean accuracy.
+
+\section{Method}
+
+\subsection{A Unified Weight--Target Framework}
+\label{sec:framework}
+
+Every method considered here can be written as
+\begin{equation}
+\label{eq:general}
+\mathcal{L}(\theta)=\frac1B\sum_{i=1}^{B}\CE(\bz_i,y_i)
++\lambda\,\frac1B\sum_{i=1}^{B}w_i\,\KL(\bt_i\,\|\,\bq_i),
+\end{equation}
+with $w_i\ge0$ and $\bt_i\in\Simplex$ carrying no gradient. A method is therefore specified by
+the pair $(w_i,\bt_i)$, as summarised in Table~\ref{tab:framework}. Since
+$\KL(\bt\|\bq)=H(\bt,\bq)-H(\bt)$ and $H(\bt)$ does not depend on $\theta$, the second term is
+cross-entropy against a soft label.
+
+\begin{table}[t]
+\centering
+\caption{Methods as special cases of \eqref{eq:general}. $g,h$ are gate functions and
+$\alpha(v)=1-(1-v)^k$.}
+\label{tab:framework}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Method & Weight $w_i$ & Target $\bt_i$ \\
+\midrule
+Fixed consistency (E3) & $1$ & $\bp_i$ \\
+Visibility gating (E4) & $g(v_i)$ & $\bp_i$ \\
+Visibility + confidence gating (E5) & $g(v_i)h(c_i)$ & $\bp_i$ \\
+Soft Augmentation~\cite{liu2023soft} (on the occluded view) & $1$ &
+  $\alpha(v_i)\be_{y_i}+(1-\alpha(v_i))\bu$ \\
+\textbf{VCC (proposed, E6)} & $h(c_i)$ & $\alpha(v_i)\bp_i+(1-\alpha(v_i))\bu$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Gating and Visibility-Calibrated Consistency}
+
+Visibility gating sets $w_i=g(v_i)$ with $g:[0,1]\to[0,1]$ non-decreasing; we use
+$g(v)=1-(1-v)^2$ and report a hard gate, a linear gate and a sigmoid gate as ablations.
+Confidence gating sets $w_i=h(c_i)$, with $h(c)=c$, a FixMatch hard
+threshold~\cite{sohn2020fixmatch} or a SoftMatch weight~\cite{chen2023softmatch}. Combined gates
+use the product $w=g(v)h(c)$.
+
+VCC instead changes the target: an occluded view should be taught to be exactly as confident as
+the remaining evidence permits,
+\begin{equation}
+\label{eq:vcc}
+\bt_i=\alpha(v_i)\,\bp_i+\big(1-\alpha(v_i)\big)\bu,\qquad \alpha(v)=1-(1-v)^k,\ k>0,
+\end{equation}
+with the objective
+$\mathcal{L}_{\mathrm{VCC}}=\frac1B\sum_i\CE(\bz_i,y_i)+\lambda\frac1B\sum_i
+h(c_i)\KL(\bt_i\|\bq_i)$.
+The function $\alpha$ has the form used by Soft Augmentation~\cite{liu2023soft}, the difference
+being that VCC smooths the \emph{model's clean prediction} rather than the one-hot label, so
+inter-breed relations survive. Mixing with $\bu$ instead of raising a softmax temperature keeps
+direct control of the largest target probability, which matters at $C=37$ where a higher
+temperature lifts thirty near-zero classes at once; the temperature variant is an ablation. Both
+views form one batch of size $2B$ through the shared network, so batch normalisation sees both.
+
+\section{Analysis}
+\label{sec:theory}
+
+\begin{lemma}[Logit gradient]
+\label{lem:grad}
+For fixed $\bt\in\Simplex$ and $\bq=\mathrm{softmax}(\zt)$ we have
+$\nabla_{\zt}\KL(\bt\|\bq)=\bq-\bt$, with $\|\bq-\bt\|_2\le\sqrt2$ and $\|\bq-\bt\|_1\le2$.
+\end{lemma}
+\begin{proof}
+$\partial\log q_j/\partial\tilde z_k=\delta_{jk}-q_k$ gives $\partial_k\KL=q_k-t_k$; the bounds
+follow from $\bq,\bt\in\Simplex$. \qed
+\end{proof}
+
+Applied to \eqref{eq:general}, $\nabla_{\zt_i}\mathcal{L}=\tfrac{\lambda}{B}w_i(\bq_i-\bt_i)$
+while $\nabla_{\bz_i}\mathcal{L}=\tfrac1B(\mathrm{softmax}(\bz_i)-\be_{y_i})$: the clean branch
+learns only from the label, and $w_i$ scales the magnitude of a sample's pull without changing
+its direction.
+
+\begin{remark}[Why not MSE]
+\label{rem:mse}
+For $D=\tfrac1C\|\bq-\bp\|_2^2$ we get $\nabla_{\zt}D=\tfrac2C J(\bq)(\bq-\bp)$ with
+$J(\bq)=\operatorname{diag}(\bq)-\bq\bq^\top$. As $\bq$ approaches a vertex of the simplex,
+$J(\bq)\to0$, so MSE yields vanishing gradients for saturated predictions even when they are
+wrong, whereas KL keeps the non-degenerate residual $\bq-\bt$.
+\end{remark}
+
+\subsection{Gating Changes the Rate, Not the Optimum}
+
+\begin{proposition}
+\label{prop:gating}
+For a fixed sample, consider $\min_{\bq\in\Simplex}w\,\KL(\bp\|\bq)$. If $w>0$ the unique
+solution is $\bq^\star=\bp$ for every value of $w$; if $w=0$ every $\bq\in\Simplex$ is optimal.
+\end{proposition}
+\begin{proof}
+Gibbs' inequality gives $\KL(\bp\|\bq)\ge0$ with equality iff $\bq=\bp$, and multiplying by a
+positive constant leaves the solution set unchanged. \qed
+\end{proof}
+
+Hence under E3--E5 the optimal target of the consistency term remains $\bp_i$ for every occluded
+image with $w_i>0$, \emph{irrespective} of visibility; gating only slows the pull of $\bq_i$
+towards $\bp_i$, and with a hard gate the behaviour on that image is left entirely to the
+inductive bias of the network. None of the three teaches the model to lower its confidence when
+evidence is lost.
+
+\subsection{The Optimum of the Combined Objective}
+\label{sec:combined}
+
+Proposition~\ref{prop:gating} treats the consistency term in isolation. The occluded branch may
+also receive a hard-label cross-entropy, and then the optimum is no longer $\bt$.
+
+\begin{proposition}
+\label{prop:combined}
+For a fixed sample, $\bt\in\Simplex$ and $\lambda>0$, the unique minimiser of
+$\CE(\bq,\be_y)+\lambda\KL(\bt\|\bq)$ over $\Simplex$ is
+\[
+\bq^\star=\frac{\be_y+\lambda\,\bt}{1+\lambda},\qquad\text{i.e.}\quad
+q^\star_y=\frac{1+\lambda t_y}{1+\lambda},\quad q^\star_j=\frac{\lambda t_j}{1+\lambda}\ (j\neq y).
+\]
+\end{proposition}
+\begin{proof}
+The objective is $-\log q_y-\lambda\sum_jt_j\log q_j$ up to a constant, strictly convex on
+$\Simplex$. With a multiplier $\mu$ for $\sum_jq_j=1$, stationarity gives $q_j=\lambda t_j/\mu$
+for $j\neq y$ and $q_y=(1+\lambda t_y)/\mu$; summing yields
+$\mu=(1+\lambda t_y)+\lambda(1-t_y)=1+\lambda$. \qed
+\end{proof}
+
+\begin{corollary}
+\label{cor:combined}
+(a) $q^\star_y\ge t_y$ with equality only at $t_y=1$: a hard label always \emph{raises}
+confidence relative to the soft target. (b) The ordering of the non-target classes is preserved
+since $q^\star_j\propto t_j$, so inter-class structure survives. (c) To reach a prescribed
+confidence $c^\star\in(t_y,1)$, choose
+\begin{equation}
+\label{eq:lambda}
+\lambda=\frac{1-c^\star}{c^\star-t_y}.
+\end{equation}
+(d) As $\lambda\to\infty$, $\bq^\star\to\bt$: VCC without a hard label on the occluded branch is
+the limiting case, and the confidence ceiling of Proposition~\ref{prop:props}(b) then becomes the
+confidence itself.
+\end{corollary}
+
+Part (c) makes calibration a \emph{design} quantity: given an estimate of the accuracy
+attainable at occlusion level $\rho$, set $c^\star$ to it and solve for $\lambda$. We verified
+Proposition~\ref{prop:combined} numerically against a direct optimisation over logits (agreement
+to $5\cdot10^{-6}$); Sect.~\ref{sec:ablation} confirms its direction and also exposes its limit,
+namely that the per-sample optimum is not where a trained network actually sits.
+
+\subsection{VCC as a Bayes Posterior}
+
+\begin{assumption}[All-or-nothing sufficiency]
+\label{ass:suff}
+There is a latent $S\in\{0,1\}$ with (i) $P(S=1\mid x,o)=\alpha(v)$; (ii) if $S=1$ then
+$P(y\mid\xt,S=1)=P(y\mid x)$; (iii) if $S=0$ then $P(y\mid\xt,S=0)=\pi(y)$, the class prior.
+\end{assumption}
+
+\begin{proposition}
+\label{prop:bayes}
+Under Assumption~\ref{ass:suff},
+$P(y\mid\xt)=\alpha(v)P(y\mid x)+(1-\alpha(v))\pi(y)$. If $\pi=\bu$ and $\bp$ estimates
+$P(\cdot\mid x)$, the right-hand side is exactly the VCC target \eqref{eq:vcc}; moreover $\bt$
+is the unique minimiser of $\KL(\bt\|\bq)$ over $\bq$, so a model that minimises the consistency
+term matches the posterior and is calibrated under this assumption.
+\end{proposition}
+\begin{proof}
+Total probability over $S$ gives the mixture; uniqueness follows from Gibbs' inequality, or
+from log-loss being a strictly proper scoring rule. \qed
+\end{proof}
+
+The uniform prior suits Oxford-IIIT Pet, which has about 200 images per
+breed~\cite{parkhi2012cats}; $\alpha(v)$ is a \emph{model} for $P(S=1\mid v)$, and the
+polynomial form with $k=2$ follows Soft Augmentation~\cite{liu2023soft}. Section~\ref{sec:h2}
+shows that this borrowed choice is where the method fails.
+
+\subsection{Properties of the VCC Target}
+
+\begin{proposition}
+\label{prop:props}
+Let $\bt=\alpha\bp+(1-\alpha)\bu$ with $\alpha\in[0,1]$. Then
+(a) \textbf{order preservation:} $t_j-t_k=\alpha(p_j-p_k)$, and $1\le t_j/t_k\le p_j/p_k$ for
+$p_j\ge p_k>0$;
+(b) \textbf{confidence ceiling:} $\max_kt_k=\alpha\max_kp_k+\frac{1-\alpha}{C}\le
+1-(1-v)^k(1-\tfrac1C)$;
+(c) \textbf{full support:} $t_k\ge\frac{1-\alpha}{C}$, acting like label smoothing;
+(d) \textbf{monotone entropy:} $\alpha\mapsto H(\alpha\bp+(1-\alpha)\bu)$ is non-increasing,
+from $\log C$ at $\alpha=0$ to $H(\bp)$ at $\alpha=1$.
+\end{proposition}
+\begin{proof}
+(a) The identity is immediate; with $\beta=(1-\alpha)/C\ge0$, the ratio bound reduces to
+$\beta p_k\le\beta p_j$. (b), (c) follow from $\max_kp_k\le1$ and $p_k\ge0$. (d) $H$ is concave
+and its argument affine in $\alpha$, with the maximum $\log C$ attained at $\alpha=0$; concavity
+then forbids an increase in $\alpha$. \qed
+\end{proof}
+
+So heavier occlusion yields a less confident, higher-entropy target that nevertheless ranks the
+breeds identically. For $k=2$ and $C=37$ the ceiling is $0.912$ at $v=0.7$ and $0.523$ at
+$v=0.3$. Setting $\alpha\equiv1$ recovers fixed KL consistency, and replacing $\bp$ by $\be_y$
+gives $t_y=1-(1-v)^k(1-1/C)$ with all other classes equal, i.e. exactly the Soft Augmentation
+target with $p_{\min}=1/C$ --- so VCC generalises it from one-hot to model targets, and the two
+differ only in the non-target classes.
+
+A note on comparability: if $A$ is the event that the occluded view retains sufficient evidence
+and $B$ that the clean prediction is trustworthy, then $P(A\cap B)=g(v)h(c)$ exactly when
+$A\perp B$ given $(x,o)$, which fails when occluder \emph{position} interacts with content.
+Independently, $\E[w]<1$ makes the effective strength $\lambda\E[w]$ smaller than the nominal
+$\lambda$, and because $c$ is small early in training $h(c)$ induces an implicit ramp-up; we
+therefore use one explicit ramp-up for all methods.
+
+\section{Experimental Protocol}
+\label{sec:exp}
+
+\paragraph{Data and occlusion.}
+Oxford-IIIT Pet has 7{,}349 images of 37 breeds with segmentation
+trimaps~\cite{parkhi2012cats}. We use the official split, dividing the 3{,}680 trainval images
+80/20 per class into train (2{,}944) and validation (736) and keeping the 3{,}669 test images;
+the foreground is trimap value 1. During training, occluders (rectangles or irregular blobs,
+filled with the dataset mean, noise or texture) are added until the foreground occlusion ratio
+reaches $\rho\sim\mathcal{U}[0,0.8]$, with $v$ computed exactly from the masks. The occluded test
+sets are generated once with a fixed seed at $\rho\in\{0,0.1,0.3,0.5,0.7\}$ using irregular blobs
+and mean fill, obtained by thresholding a smooth random field at the $\rho$-quantile over
+foreground pixels so that coverage is exact (realised mean visibility $0.900$, $0.700$, $0.501$,
+$0.301$). The \emph{same} test sets serve every configuration, including E0--E2 which train
+without consistency.
+
+\paragraph{Model, training and metrics.}
+ResNet-18~\cite{he2016deep} pretrained on ImageNet~\cite{russakovsky2015imagenet} in
+PyTorch~\cite{paszke2019pytorch}, optimised with
+AdamW~\cite{loshchilov2019decoupled} at $\mathrm{lr}=10^{-4}$ for 30 epochs, images
+$224\times224$, batches of 64 clean plus 64 occluded views, cosine schedule with one warm-up
+epoch, and one sigmoid consistency ramp-up over five epochs shared by all methods. Batch
+normalisation is shared across branches; split BN~\cite{xie2020advprop} is an
+ablation. All main results use the default $\lambda=1$ and $k=2$ rather than per-method tuned
+values, so that every configuration is compared at the same point in hyper-parameter space;
+sweeps over $\lambda$ and $k$ are ablations. Every configuration runs with three seeds, reported
+as mean $\pm$ standard deviation. We report Top-1, Top-5, macro-F1, ECE with 15 bins~\cite{guo2017calibration}, NLL, the normalised area under the
+accuracy-versus-$\rho$ curve $\AUC$, and the relative degradation
+of~\cite{hendrycks2019benchmarking},
+$\mathrm{RD}(\rho)=[\mathrm{Err}_f(\rho)-\mathrm{Err}_f(0)]/
+[\mathrm{Err}_{\mathrm{E0}}(\rho)-\mathrm{Err}_{\mathrm{E0}}(0)]$. Differences use Welch's
+$t$-test over seeds; with three seeds the power is low, so $p>0.05$ means ``not separable''
+rather than ``equal''.
+
+\section{Results}
+\label{sec:results}
+
+\begin{table}[t]
+\centering
+\caption{Main results on the Oxford-IIIT Pet test set (mean $\pm$ std over three seeds).}
+\label{tab:main}
+\setlength{\tabcolsep}{3pt}\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+& \multicolumn{3}{c}{Top-1 (\%) at occlusion $\rho$} & & \\
+\cmidrule(lr){2-4}
+& $0$ & $0.3$ & $0.7$ & $\AUC$ & ECE ($\rho\!=\!0.7$) \\
+\midrule
+E0 \ baseline, CE only & 89.12$\pm$0.11 & 73.96$\pm$0.19 & 14.04$\pm$0.83 & 61.00$\pm$0.39 & 0.033$\pm$0.005 \\
+E1 \ + Random Erasing & 89.34$\pm$0.21 & 81.71$\pm$0.18 & 49.75$\pm$1.27 & 75.70$\pm$0.40 & 0.053$\pm$0.014 \\
+E2 \ + foreground occlusion & 88.74$\pm$0.08 & 84.58$\pm$0.24 & 66.07$\pm$0.17 & 81.30$\pm$0.22 & 0.026$\pm$0.004 \\
+E3 \ + fixed KL consistency & \textbf{89.70$\pm$0.18} & 85.48$\pm$0.13 & \textbf{67.37$\pm$0.35} & \textbf{82.13$\pm$0.22} & \textbf{0.016$\pm$0.001} \\
+E4 \ + visibility gating & 89.49$\pm$0.19 & \textbf{85.65$\pm$0.11} & 66.73$\pm$0.43 & 82.10$\pm$0.17 & 0.026$\pm$0.010 \\
+E5 \ + vis.\ \& conf.\ gating & 89.57$\pm$0.11 & 85.55$\pm$0.06 & 66.63$\pm$0.29 & 81.96$\pm$0.05 & 0.018$\pm$0.001 \\
+E6 \ \textbf{VCC (proposed)} & \textbf{89.82$\pm$0.13} & \textbf{85.76$\pm$0.01} & 64.81$\pm$0.21 & 81.86$\pm$0.17 & 0.369$\pm$0.003 \\
+E6-SA Soft Augmentation & \textbf{89.82$\pm$0.07} & 85.47$\pm$0.10 & 63.60$\pm$0.21 & 81.40$\pm$0.13 & 0.371$\pm$0.002 \\
+E6-T VCC via temperature & 89.76$\pm$0.23 & 85.59$\pm$0.13 & 65.72$\pm$0.32 & 81.88$\pm$0.22 & 0.245$\pm$0.004 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{groupplot}[
+  group style={group size=2 by 1, horizontal sep=1.35cm},
+  width=0.49\linewidth, height=4.1cm, /tikz/font=\small,
+  xlabel={foreground occlusion $\rho$},
+  xmin=0, xmax=0.7, xtick={0,0.1,0.3,0.5,0.7},
+  ymajorgrids, grid style={gray!25},
+  legend style={font=\tiny, cells={anchor=west}},
+  /tikz/mark size=1.3pt
+]
+\nextgroupplot[ylabel={Top-1 (\%)}, ymin=10, ymax=95, legend pos=south west]
+\addplot[gray, mark=*] coordinates {(0,89.12) (0.1,86.04) (0.3,73.96) (0.5,45.73) (0.7,14.04)};
+\addplot[orange!80!black, mark=square*] coordinates {(0,89.34) (0.1,87.23) (0.3,81.71) (0.5,70.62) (0.7,49.75)};
+\addplot[green!50!black, mark=triangle*] coordinates {(0,88.74) (0.1,87.67) (0.3,84.58) (0.5,78.98) (0.7,66.07)};
+\addplot[blue!70!black, mark=diamond*] coordinates {(0,89.70) (0.1,88.35) (0.3,85.48) (0.5,79.59) (0.7,67.37)};
+\addplot[red!75!black, mark=o] coordinates {(0,89.82) (0.1,88.63) (0.3,85.76) (0.5,79.39) (0.7,64.81)};
+\legend{E0, E1, E2, E3, E6 (VCC)}
+\nextgroupplot[ylabel={ECE (15 bins)}, ymin=0, ymax=0.40, legend pos=north west]
+\addplot[blue!70!black, mark=diamond*] coordinates {(0,0.018) (0.1,0.016) (0.3,0.016) (0.5,0.016) (0.7,0.016)};
+\addplot[violet, mark=square*] coordinates {(0,0.014) (0.1,0.019) (0.3,0.055) (0.5,0.125) (0.7,0.245)};
+\addplot[red!75!black, mark=o] coordinates {(0,0.015) (0.1,0.038) (0.3,0.120) (0.5,0.251) (0.7,0.369)};
+\addplot[black, dashed, mark=triangle*] coordinates {(0,0.017) (0.1,0.034) (0.3,0.108) (0.5,0.241) (0.7,0.371)};
+\legend{E3, E6-T, E6 (VCC), E6-SA}
+\end{groupplot}
+\end{tikzpicture}
+\caption{Left: the largest gap comes from placing the occluder on the foreground
+(E0 $\to$ E2), not from the consistency term. Right: the ECE of target-softening methods grows
+monotonically with occlusion, ordered exactly by how much softening they apply.}
+\label{fig:curves}
+\end{figure}
+
+\subsection{Where Robustness Comes From}
+
+The baseline collapses: Top-1 falls from $89.12\%$ to $14.04\%$ at $\rho=0.7$, near chance given
+$1/C\approx2.7\%$, with Top-5 at $39.76\%$. Random Erasing recovers much of the gap ($+35.7$
+points), but occluding the \emph{foreground} by the trimap is markedly better ($+16.3$ points
+over E1, $p<10^{-3}$) --- the clearest result of the study: most robustness comes from
+\emph{where} the occluder is placed, not from the form of the objective.
+
+Adding a consistency term on top of E2 is worth $+1.30$ points ($p=0.019$) and $+0.83$ $\AUC$.
+All six consistency variants (E3--E6-T) lie within $3.8$ Top-1 points and $0.73$ $\AUC$ of each
+other; their $\mathrm{RD}(0.7)$ spans $0.297$--$0.349$ against $0.302$ for E2 and $0.527$ for E1.
+Figure~\ref{fig:curves} shows the full accuracy and calibration curves. Holding the target fixed and varying the weight moves Top-1 by $0.74$ points with
+$\bt=\bp$ and by $0.81$ points with $\bt$ from VCC, and ECE by at most $0.012$; holding the
+weight fixed and varying the target moves Top-1 by $8.17$ points and ECE by $0.434$. The weight
+axis of the framework is, for this problem, empty.
+
+\subsection{Gating Barely Helps}
+
+At $\rho=0.3$ visibility gating lowers RD from $0.278$ (E3) to $0.254$ (E4) and at $\rho=0.5$
+from $0.233$ to $0.226$; adding confidence gating (E5) is no better than E3 at $\rho=0.5$
+($0.237$ versus $0.233$). No pairwise difference among E3, E4 and E5 is separable with three
+seeds (E3 vs.\ E4, $p=0.19$; E4 vs.\ E5, $p=0.80$), and ECE is likewise flat at
+$0.016$--$0.026$. This matches the corollary of Proposition~\ref{prop:gating}: gating does not
+change the per-sample optimum, so it teaches the network nothing new.
+
+\subsection{VCC Decalibrates: the Central Hypothesis Refuted}
+\label{sec:h2}
+
+We expected VCC to have the lowest ECE at $\rho\ge0.5$; the data show the opposite by a wide
+margin, $0.251$ at $\rho=0.5$ and $0.369$ at $\rho=0.7$ against $0.016$ for E3 at both levels.
+NLL agrees ($1.755$ versus $1.058$), so the conclusion is not an artefact of the metric.
+
+The direction of the error identifies the cause: at $\rho=0.7$ VCC attains accuracy $0.648$ but
+mean confidence only $0.279$, so the model is \emph{under}-confident and the gap
+$0.648-0.279=0.369$ equals the ECE. Three observations show that the culprit is the $\alpha(v)$
+softening itself rather than the use of $\bp$ in place of $\be_y$: Soft Augmentation, same
+$\alpha$ but one-hot base, has practically identical ECE ($0.371$); the temperature variant,
+which softens less, is intermediate ($0.245$, confidence $0.412$); and all three grow
+monotonically with $\rho$ ordered by how much they soften (Fig.~\ref{fig:curves}), while E3--E5
+stay flat.
+
+\begin{table}[t]
+\centering
+\caption{Effective visibility $\hat\alpha$ from \eqref{eq:alpha} versus $\alpha(v)=1-(1-v)^k$.
+The two estimates come from independently trained models with different objectives.}
+\label{tab:alpha}
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+$\rho$ & $v$ & $\hat\alpha$ (from E2) & $\hat\alpha$ (from E3) & $k=1$ & $k=2$ & $k=3$ & $k=4$ \\
+\midrule
+0.1 & 0.9 & 0.988 & 0.985 & 0.900 & 0.990 & 0.999 & 1.000 \\
+0.3 & 0.7 & 0.952 & 0.952 & 0.700 & 0.910 & 0.973 & 0.992 \\
+0.5 & 0.5 & 0.886 & 0.884 & 0.500 & 0.750 & \textbf{0.875} & 0.938 \\
+0.7 & 0.3 & 0.736 & 0.743 & 0.300 & 0.510 & 0.657 & \textbf{0.760} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Effective visibility.}
+Proposition~\ref{prop:bayes} delivers a calibrated target only \emph{if} $\alpha(v)$ equals
+$P(S=1\mid v)$. That assumption is testable on the data itself. Under
+Assumption~\ref{ass:suff}, accuracy on occluded views must satisfy
+$\mathrm{acc}(\rho)=\alpha\,\mathrm{acc}(0)+(1-\alpha)/C$, hence
+\begin{equation}
+\label{eq:alpha}
+\hat\alpha(\rho)=\frac{\mathrm{acc}(\rho)-1/C}{\mathrm{acc}(0)-1/C}.
+\end{equation}
+Table~\ref{tab:alpha} shows that $\hat\alpha$ measured from E2 and from E3 --- two models trained
+independently with different objectives --- agree to three decimals, so this is a property of the
+task rather than of a model. The value $\hat\alpha(0.7)\approx0.74$ far exceeds the
+$\alpha(0.3)=0.51$ implied by $k=2$: with $30\%$ of the foreground still visible, the image
+carries considerably more information than the $k=2$ polynomial assumes. The VCC target is
+therefore too flat, and the network learns exactly what it is taught. The error lies in the
+\emph{parameterisation} of $\alpha$, not in the Bayes derivation; matching \eqref{eq:alpha}
+against $1-(1-v)^k$ gives $k\approx3$ at $\rho=0.5$ and $k\approx4$ at $\rho=0.7$.
+
+\subsection{Order Preservation Helps, Modestly}
+
+Comparing E6 with E6-SA isolates one factor: same $\alpha$ and $k$, differing only in whether
+the target is smoothed from $\bp$ or from $\be_y$. VCC is better at every heavy occlusion level:
+$+1.21$ Top-1, $+0.35$ Top-5 and $+1.11$ macro-F1 at $\rho=0.7$ ($p=0.005$; $64.38$ versus
+$63.27$ macro-F1), and $+0.54$ and $+0.13$ at $\rho=0.5$ --- small but consistent across all
+three seeds. Proposition~\ref{prop:props}(a) is thus supported, though both variants remain
+below E3, so order preservation does not compensate for over-softening.
+
+\subsection{Clean Accuracy and Cost}
+
+Every method lies within $[-0.37,+0.71]$ points of E0 on clean images. Notably all consistency
+methods are \emph{above} E0 (E6 and E6-SA by $+0.71$ and $+0.70$; E3 by $+0.58$), and the only
+configuration below it is E2 ($-0.37$), the one trained directly on occluded images without a
+clean branch; keeping a clean branch in the objective preserves clean performance.
+Two-branch configurations need 2{,}478~MB of peak GPU memory against 1{,}575~MB for
+single-branch and about twice the computation; on an RTX 4060 Laptop one epoch takes $8.6$~s
+versus $3.8$~s. Per-epoch times of the reported runs varied between $5.5$ and $26.1$~s across
+sessions of a shared GPU at identical computation, so we do not use them to compare methods.
+
+\subsection{Ablations}
+\label{sec:ablation}
+
+Table~\ref{tab:abl} varies one component at a time with respect to E6.
+
+\begin{table}[t]
+\centering
+\caption{Ablations; each row changes one component with respect to E6 (top row), three seeds each.}
+\label{tab:abl}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \multicolumn{3}{c}{Top-1 (\%) at $\rho$} & \\
+\cmidrule(lr){2-4}
+Configuration & $0$ & $0.3$ & $0.7$ & ECE ($\rho\!=\!0.7$) \\
+\midrule
+E6 (VCC), $k=2$, $\lambda=1$ & 89.82$\pm$0.13 & 85.76$\pm$0.01 & 64.81$\pm$0.21 & 0.369$\pm$0.003 \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Softening exponent and strength}} \\
+\quad $k=1$ & 89.86$\pm$0.08 & 84.83$\pm$0.14 & 60.34$\pm$0.28 & 0.451$\pm$0.002 \\
+\quad $k=3$ & 89.72$\pm$0.16 & 85.66$\pm$0.13 & 65.87$\pm$0.14 & 0.273$\pm$0.001 \\
+\quad $\lambda=0.5$ & 89.70$\pm$0.21 & 85.17$\pm$0.20 & 61.15$\pm$0.30 & 0.364$\pm$0.005 \\
+\quad $\lambda=2$ & 89.64$\pm$0.12 & 86.01$\pm$0.05 & 65.96$\pm$0.26 & 0.373$\pm$0.002 \\
+\quad $\lambda=4$ & 89.23$\pm$0.23 & 85.77$\pm$0.34 & 67.25$\pm$0.38 & 0.381$\pm$0.004 \\
+\addlinespace[2pt]
+\multicolumn{5}{@{}l}{\textit{Confidence gate and gate combination}} \\
+\quad $h\equiv1$ (no gate) & 89.85$\pm$0.03 & 85.83$\pm$0.16 & 65.05$\pm$0.38 & 0.370$\pm$0.004 \\
+\quad $w=g(v)h(c)$ & 89.81$\pm$0.16 & 85.55$\pm$0.17 & 62.94$\pm$0.24 & 0.369$\pm$0.002 \\
+\addlinespace[2pt]
+\multicolumn{5}{@{}l}{\textit{Discrepancy and target}} \\
+\quad Jensen--Shannon & 89.82$\pm$0.13 & 83.66$\pm$0.33 & 50.16$\pm$0.35 & 0.355$\pm$0.004 \\
+\quad MSE ($\lambda=4$) & 89.59$\pm$0.10 & 69.89$\pm$0.62 & 9.90$\pm$0.83 & 0.059$\pm$0.009 \\
+\quad teacher temperature $T=2$ & 89.61$\pm$0.05 & 83.37$\pm$0.36 & 59.20$\pm$0.44 & 0.410$\pm$0.005 \\
+\addlinespace[2pt]
+\multicolumn{5}{@{}l}{\textit{Visibility, occluder and normalisation}} \\
+\quad rectangles only & 89.43$\pm$0.30 & 82.39$\pm$0.19 & 46.78$\pm$0.32 & 0.303$\pm$0.012 \\
+\quad texture fill & 89.31$\pm$0.13 & 82.36$\pm$0.59 & 36.30$\pm$3.01 & 0.278$\pm$0.021 \\
+\quad split BN & 88.77$\pm$0.07 & 77.11$\pm$0.20 & 13.16$\pm$1.03 & 0.056$\pm$0.009 \\
+\quad CE on both branches & 89.25$\pm$0.19 & 85.78$\pm$0.34 & 68.16$\pm$0.28 & 0.270$\pm$0.004 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Calibrating $\alpha$: the mechanism confirmed.}
+Section~\ref{sec:h2} predicts that raising $k$, which brings $\alpha(v)$ closer to $\hat\alpha$,
+must reduce ECE. The data confirm this monotonically: for $k=1,2,3$ we have
+$\alpha(0.3)=0.300,0.510,0.657$, confidence at $\rho=0.7$ of $0.153,0.279,0.386$, ECE of
+$0.451,0.369,0.273$ and accuracy of $60.34$, $64.81$, $65.87$. The mixing coefficient is indeed
+the governing variable.
+
+Our quantitative prediction, however, is only partly right. The decrease is about $0.089$ ECE
+per unit of $k$, so extrapolating to $k=4$ (the value matching $\hat\alpha(0.7)$) gives roughly
+$0.19$, still an order of magnitude above the $0.016$ of E3. The reason is that $\bt$ only
+\emph{caps} confidence rather than fixing it: at $k=3$ the ceiling at $v=0.3$ is $0.666$, close
+to the attained accuracy $0.659$, yet the realised confidence is $0.386$. Calibrating $\alpha$
+is necessary but not sufficient.
+
+\paragraph{$\lambda$ decouples accuracy from calibration.}
+Raising $\lambda$ from $0.5$ to $4$ lifts Top-1 at $\rho=0.7$ from $61.15\%$ to $67.25\%$ and
+$\AUC$ from $80.60$ to $82.16$ while ECE barely moves ($0.364$ to $0.381$); at $\lambda=4$ VCC
+\emph{catches up} with E3 on accuracy ($67.25\%$ versus $67.37\%$, $p=0.76$) with calibration
+unchanged. Thus $\lambda$ controls the contribution of the consistency term to representation
+learning while the \emph{shape} of $\bt$ controls calibration; the axes are nearly independent.
+
+\paragraph{The confidence gate contributes nothing.}
+The five variants of $h$ span $0.67$ Top-1 points at $\rho=0.7$, the scale of seed noise.
+Removing the gate entirely ($h\equiv1$) gives $65.05\%$, no worse than $h=p_y$ ($64.81\%$,
+$p=0.50$). Conversely, \emph{adding} visibility gating to VCC hurts: Top-1 at $\rho=0.7$ drops
+to $62.94\%$ ($-1.87$, $p=0.001$), and combination by $\min$ behaves the same ($63.04\%$) ---
+heavily occluded samples then suffer both a flattened target and a reduced weight. Normalising
+$\sum wD/\sum w$ changes little ($65.19\%$).
+
+\paragraph{The discrepancy is a critical choice.}
+Replacing KL by Jensen--Shannon drops Top-1 at $\rho=0.7$ to $50.16\%$, and MSE collapses
+outright: $9.90\%$ and $\AUC$ $57.24$, \emph{below} E0's $61.00$, even though clean accuracy is
+unaffected ($89.59\%$). This is the empirical counterpart of Remark~\ref{rem:mse}: on heavily
+occluded views --- exactly where correction is needed most --- the MSE term produces almost no
+gradient.
+
+\paragraph{Split BN breaks inference; occluder appearance matters.}
+Separate batch-norm statistics per branch preserve clean accuracy ($88.77\%$) but drive Top-1 at
+$\rho=0.7$ down to $13.16\%$. The cause is structural: at inference only the main BN is used
+while the occluded branch trained with the auxiliary one, so occluded-image statistics never
+enter the deployed model. Unlike AdvProp~\cite{xie2020advprop}, where the auxiliary branch is
+deliberately discarded, here the auxiliary distribution \emph{is} the test distribution.
+Occluder appearance also matters: rectangles only give $46.78\%$ and texture fill $36.30\%$
+against $64.81\%$ for the default mix with mean fill. Part of that gap is train--test mismatch,
+since the test protocol uses blobs with mean fill --- which is itself a finding, as it shows
+robustness depends on occluder \emph{appearance} and limits how far one controlled protocol
+generalises.
+
+\paragraph{Cross-entropy on both branches, and a test of
+Proposition~\ref{prop:combined}.}
+Adding a hard-label cross-entropy on the occluded branch, i.e.
+$\CE(\bz,y)+\CE(\zt,y)+\lambda w\KL(\bt\|\bq)$, gives the highest point estimate among all 32
+configurations: $68.16\%$ at $\rho=0.7$ and $\AUC$ $82.52$, against $67.37\%$ and $82.13$ for
+E3. The margin is \emph{not} separable with three seeds ($p=0.07$ for Top-1, $p=0.13$ for
+$\AUC$, with per-seed $\AUC$ values overlapping), so the honest statement is that this
+configuration is no worse than E3 rather than better.
+
+The clearly separable effect is on calibration: confidence at $\rho=0.7$ rises from $0.279$ to
+$0.412$ and ECE falls from $0.369$ to $0.270$ ($p<10^{-4}$ for both), as
+Corollary~\ref{cor:combined}(a) predicts. For magnitudes the coefficient must be converted:
+our implementation averages the two cross-entropy terms, so the occluded branch receives
+$\tfrac12\CE(\zt,y)+\lambda w\KL(\bt\|\bq)$ and the coefficient of
+Proposition~\ref{prop:combined} is $\lambda_{\mathrm{eff}}=2\lambda w=1.82$ at the measured
+$w=0.909$. With $k=2$ and clean confidence $0.889$, $t_y\approx0.467$, so the predictions are
+$q^\star_y\approx0.656$ against $0.412$ observed, and $\bq^\star=\bt$, i.e.\ $0.467$ against
+$0.279$, for plain VCC. The trained network thus sits $0.19$ and $0.24$ below the per-sample
+optimum --- a nearly constant offset, attributable to shared weights, training over
+$\rho\sim\mathcal{U}[0,0.8]$ against a fixed test $\rho$, and finite optimisation --- while the
+\emph{difference} between configurations matches in sign and magnitude ($+0.132$ observed,
+$+0.189$ predicted). \emph{Target-space analysis therefore fixes a ceiling and predicts the
+direction, but does not determine the confidence of the resulting model.}
+
+\paragraph{Changes without measurable effect.}
+At $\rho=0.7$ the following leave Top-1 within seed noise of E6's $64.81\%$: class frequencies
+instead of $\bu$ ($64.76\%$, as expected for a balanced dataset), merging the trimap boundary
+into the foreground ($65.00\%$), a SoftMatch weight ($64.99\%$), $c=\max_kp_k$ ($65.04\%$) and a
+hard threshold $\tau=0.8$ ($64.38\%$). Two changes do hurt: gate combination by $\min$
+($63.04\%$), like the product, and CAM-weighted semantic visibility ($63.57\%$) --- in this
+simple form it does not measure lost \emph{information} better than the pixel ratio. A sigmoid
+gate for E4 gives $64.73\%$ against $66.73\%$ for its polynomial gate, which starves heavily
+occluded samples since $g(0.3)=0.12$.
+
+\section{Discussion}
+
+\paragraph{Pixel ratio is not information ratio.}
+Occluding $30\%$ of the face is not occluding $30\%$ of the tail, so $v$ is a crude estimate of
+$P(S=1)$ --- and our experiments show this is the direct cause of the failure, not a minor
+caveat. Two repairs follow. First, \emph{calibrate $\alpha$ on data}: estimate $\hat\alpha(\rho)$
+on validation via \eqref{eq:alpha} and fit $k$, rather than inheriting $k=2$ from a different
+task and occlusion process~\cite{liu2023soft}. Second, use a better information proxy than the
+pixel ratio; the head bounding boxes shipped with the dataset~\cite{parkhi2012cats} are a natural
+candidate, since the CAM-weighted variant we tried was insufficient. More broadly, a method that
+teaches a model to be ``exactly as confident as warranted'' is calibrated only if the warranted
+level is itself estimated correctly; otherwise it merely moves the error from over-confidence to
+under-confidence.
+
+\paragraph{Where to spend effort, and which baseline to report.}
+Moving the occluder from a random location to the foreground mask is worth $+16.3$ Top-1 points
+at $\rho=0.7$, while all six consistency variants span $3.8$. If the goal is occlusion
+robustness, \emph{where} the occluder is placed dominates tuning $(w,\bt)$. This also shows how
+baseline choice can manufacture an apparent contribution: against E0 or E1, VCC looks like a
+large gain ($+50.8$ and $+15.1$ points); against E2 --- same occlusion, different objective ---
+it is $1.3$ points \emph{worse}.
+
+\paragraph{Limitations.}
+All conclusions rest on one backbone (ResNet-18), one dataset and a synthetic occlusion process;
+real occluders carry semantics that mean-filled blobs do not. Three seeds give low statistical
+power, so we report $p$-values and avoid claiming small differences. The sufficiency model is a
+binary approximation of a continuous process and the uniform prior suits only balanced data.
+Finally, Corollary~\ref{cor:combined}(c) yields an untested prediction: setting $c^\star$ to the
+accuracy implied by $\hat\alpha$ gives $\lambda_{\mathrm{eff}}=1.58$, which should track
+confidence to accuracy across the whole range; verifying it is the most direct next step.
+
+\section{Conclusion}
+
+We placed consistency methods in a unified weight--target framework, distinguished two ways of
+handling heavily occluded views, and tested them on Oxford-IIIT Pet with controlled foreground
+occlusion.
+
+Two theoretical predictions were borne out. Visibility gating does not change the per-sample
+optimum (Proposition~\ref{prop:gating}) and in practice changes almost nothing: every RD
+difference among E3, E4 and E5 lies within seed variation. Order preservation
+(Proposition~\ref{prop:props}(a)) has measurable value: VCC beats Soft Augmentation by $1.21$
+Top-1 and $1.11$ macro-F1 points at $70\%$ occlusion, consistently across seeds.
+
+The central hypothesis did not survive. VCC \emph{worsens} calibration at heavy occlusion
+(ECE $0.369$ versus $0.016$) and does not beat fixed consistency on accuracy. The cause is not
+the Bayes derivation but the tacit assumption that $\alpha(v)=1-(1-v)^k$ with $k=2$ approximates
+$P(S=1\mid v)$: effective visibility estimated from the data is $0.74$ at $70\%$ occlusion,
+half again the $0.51$ implied by $k=2$, so the target is over-flattened and the model learns to
+be under-confident. That estimate agrees to three decimals between two independently trained
+models, so it is a property of the task and can be measured before training. Ablations confirm
+the mechanism --- raising $k$ from 1 to 3 moves confidence from $0.153$ to $0.386$ and ECE from
+$0.451$ to $0.273$ --- but also show that calibrating $\alpha$ is necessary rather than
+sufficient, because the target only caps confidence.
+
+The most useful practical result concerns neither the weight nor the target: moving the occluder
+onto the foreground is worth an order of magnitude more than any objective-level change we
+tested. We suggest that work on occlusion robustness report that baseline.
+
+% splncs04.bst prints DOIs through \doi; suppressed to meet the 14-page limit.
+% Remove the two lines below if the venue requires DOIs to be printed.
+\makeatletter
+\@ifundefined{doi}{\newcommand{\doi}[1]{}}{\renewcommand{\doi}[1]{}}
+\makeatother
+
+\bibliographystyle{splncs04}
+\bibliography{../refs}
+
+\end{document}

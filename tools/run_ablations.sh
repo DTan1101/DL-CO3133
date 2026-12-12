@@ -53,7 +53,7 @@ $PYTHON -m datasets.preprocessing_data --root datasets/Oxford-IIIT_Pet_Dataset |
 MANIFEST=$(EXTRA_SET="$EXTRA_SET" $PYTHON - "${CONFIG_LIST[@]}" << 'PYEOF'
 import os
 import sys
-from pathlib import PathCO
+from pathlib import Path
 
 sys.path.insert(0, ".")
 from utils.utils import REPO_ROOT, apply_overrides, load_config
